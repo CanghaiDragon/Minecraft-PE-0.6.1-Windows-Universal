@@ -10,11 +10,19 @@ I18n::Map I18n::_strings;
 
 void I18n::loadLanguage( AppPlatform* platform, const std::string& languageCode )
 {
+	std::string resolvedLanguage = languageCode;
+	if (resolvedLanguage == "origin")
+		resolvedLanguage = "en_US";
+	else if (resolvedLanguage == "system")
+		resolvedLanguage = platform != NULL ? platform->getLanguageCode() : "en_US";
+	if (resolvedLanguage != "zh_CN")
+		resolvedLanguage = "en_US";
+
 	_strings.clear();
 	fillTranslations(platform, "lang/en_US.lang", true);
 
-	if (languageCode != "en_US")
-		fillTranslations(platform, "lang/" + languageCode + ".lang", true);
+	if (resolvedLanguage != "en_US")
+		fillTranslations(platform, "lang/" + resolvedLanguage + ".lang", true);
 }
 
 bool I18n::get( const std::string& id, std::string& out ) {
@@ -86,7 +94,7 @@ void I18n::fillTranslations( AppPlatform* platform, const std::string& filename,
 			continue;
 
 		std::string value = Util::stringTrim(line.substr(spos + 1));
-		_strings.insert( std::make_pair(key, value ) );
+		_strings[key] = value;
 	}
 
 	delete[] blob.data;

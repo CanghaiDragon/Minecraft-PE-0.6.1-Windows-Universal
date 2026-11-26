@@ -127,6 +127,7 @@ public:
 	virtual std::string getPlatformStringVar(int stringId) {
 		return "<getPlatformStringVar NotImplemented>";
 	}
+	virtual std::string getLanguageCode() { return "en_US"; }
 
 	virtual void showKeyboard() {
 		keyboardVisible = true;

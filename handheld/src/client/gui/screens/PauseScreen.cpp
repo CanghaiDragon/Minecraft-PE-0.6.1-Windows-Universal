@@ -1,27 +1,34 @@
 #include "PauseScreen.h"
 #include "StartMenuScreen.h"
+#include "AchievementsScreen.h"
 #include "../components/ImageButton.h"
 #include "../../Minecraft.h"
+#include "../../../world/level/storage/AchievementIds.h"
+#include "../../../world/level/storage/LevelStorage.h"
+#include "../../../world/level/Level.h"
+#include "../../../world/level/LevelSettings.h"
 #include "../../../util/Mth.h"
 #include "../../../network/RakNetInstance.h"
 #include "../../../network/ServerSideNetworkHandler.h"
+#include "../../../locale/I18n.h"
 
 PauseScreen::PauseScreen(bool wasBackPaused)
 :	saveStep(0),
 	visibleTime(0),
+	wasBackPaused(wasBackPaused),
 	bContinue(0),
 	bQuit(0),
 	bQuitAndSaveLocally(0),
 	bServerVisibility(0),
-//	bThirdPerson(0),
-	wasBackPaused(wasBackPaused),
+	//	bThirdPerson(0),
 	bSound(&Options::Option::SOUND, 1, 0),
 	bThirdPerson(&Options::Option::THIRD_PERSON),
 	bHideGui(&Options::Option::HIDE_GUI),
 	bEntityButton(5, ""),
 	entityButtonState(false),
 	bSpectatorButton(6, ""),
-	spectatorButtonState(false)
+	spectatorButtonState(false),
+	bAchievementButton(7, "")
 {
 	ImageDef def;
 	// touchguinew.png keeps the pause icons in three consecutive rows.
@@ -59,6 +66,11 @@ PauseScreen::PauseScreen(bool wasBackPaused)
 	spectatorButtonOn.width = 39 * 0.666667f;
 	spectatorButtonOn.height = 31 * 0.666667f;
 	bSpectatorButton.setImageDef(spectatorButtonOff, true);
+	achievementButtonImage.setSrc(IntRectangle(160, 173, 39, 31));
+	achievementButtonImage.name = "gui/touchgui2.png";
+	achievementButtonImage.width = 39 * 0.666667f;
+	achievementButtonImage.height = 31 * 0.666667f;
+	bAchievementButton.setImageDef(achievementButtonImage, true);
 	//void setImageDef(ImageDef& imageDef, bool setButtonSize);
 }
 
@@ -76,23 +88,46 @@ void PauseScreen::init() {
 	spectatorButtonState = minecraft->isSpectatorMode();
 	bSpectatorButton.setImageDef(
 		spectatorButtonState ? spectatorButtonOn : spectatorButtonOff, false);
+	bool allAchievementsUnlocked = false;
+	if (minecraft->options.achievementsEnabled && !minecraft->isCreativeMode() && minecraft->level != NULL) {
+		LevelStorage* storage = minecraft->level->getLevelStorage();
+		if (storage != NULL) {
+			allAchievementsUnlocked = true;
+			for (int i = 0; i < AchievementIds::Count; ++i) {
+				if (!storage->hasAchievement(i)) { allAchievementsUnlocked = false; break; }
+			}
+		}
+	}
+	achievementButtonImage.setSrc(IntRectangle(allAchievementsUnlocked ? 199 : 160, 173, 39, 31));
+	bAchievementButton.setImageDef(achievementButtonImage, false);
 
 	if (!minecraft->options.javaUi) {
-		bContinue = new Touch::TButton(1, "Back to game");
-		bQuit = new Touch::TButton(2, "Quit to title");
-		bQuitAndSaveLocally = new Touch::TButton(3, "Quit and copy map");
+		bContinue = new Touch::TButton(1, I18n::get("menu.returnToGame"));
+		bQuit = new Touch::TButton(2, I18n::get("menu.returnToMenu"));
+		bQuitAndSaveLocally = new Touch::TButton(3, I18n::get("menu.quitAndCopyMap"));
 		bServerVisibility = new Touch::TButton(4, "");
 //		bThirdPerson = new Touch::TButton(5, "Toggle 3:rd person view");
 	} else {
-		bContinue = new Button(1, "Back to game");
-		bQuit = new Button(2, "Quit to title");
-		bQuitAndSaveLocally = new Button(3, "Quit and copy map");
+		bContinue = new Button(1, I18n::get("menu.returnToGame"));
+		bQuit = new Button(2, I18n::get("menu.returnToMenu"));
+		bQuitAndSaveLocally = new Button(3, I18n::get("menu.quitAndCopyMap"));
 		bServerVisibility = new Button(4, "");
 //		bThirdPerson = new Button(5, "Toggle 3:rd person view");
 	}
 
 	buttons.push_back(bContinue);
 	buttons.push_back(bQuit);
+	bool legacyCompatibleWorld = true;
+	if (minecraft->level != NULL && minecraft->level->getLevelData() != NULL)
+		legacyCompatibleWorld = minecraft->level->getLevelData()->getWorldType() == WorldType::Old;
+	const bool multiplayerAvailable = minecraft->isExtendedMultiplayer() || legacyCompatibleWorld;
+	if (!multiplayerAvailable) {
+		minecraft->cancelLocateMultiplayer();
+		if (minecraft->raknetInstance) minecraft->raknetInstance->disconnect();
+	}
+	bAchievementButton.visible = minecraft->options.achievementsEnabled &&
+		minecraft->level != NULL && !minecraft->isCreativeMode();
+	if (bAchievementButton.visible) buttons.push_back(&bAchievementButton);
 
 	bSound.updateImage(&minecraft->options);
 	bThirdPerson.updateImage(&minecraft->options);
@@ -112,9 +147,9 @@ void PauseScreen::init() {
 	// and Back to game) here
     
     #if !defined(APPLE_DEMO_PROMOTION) && !defined(RPI)
-	if (true || !wasBackPaused) {
+	if (multiplayerAvailable && (true || !wasBackPaused)) {
 		if (minecraft->raknetInstance) {
-			if (minecraft->raknetInstance->isServer()) {
+			if (minecraft->raknetInstance->isServer() && minecraft->netCallback) {
 				updateServerVisibilityText();
 				buttons.push_back(bServerVisibility);
 			}
@@ -124,6 +159,10 @@ void PauseScreen::init() {
 				#endif
 			}
 		}
+	}
+	if (!multiplayerAvailable && minecraft->level != NULL && minecraft->raknetInstance) {
+		bServerVisibility->msg = I18n::get("menu.extendedMultiplayer");
+		buttons.push_back(bServerVisibility);
 	}
     #endif
 //	buttons.push_back(bThirdPerson);
@@ -155,6 +194,8 @@ void PauseScreen::setupPositions() {
     
 	bQuitAndSaveLocally->x = bServerVisibility->x = (width - bQuitAndSaveLocally->width) / 2;
 	bQuitAndSaveLocally->y = bServerVisibility->y = yBase + 32 * 3;
+	bAchievementButton.x = width - bAchievementButton.width - 8;
+	bAchievementButton.y = 8;
 
 	bSound.y = bThirdPerson.y = 8;
 	bSound.x = 4;
@@ -203,12 +244,17 @@ void PauseScreen::render(int xm, int ym, float a) {
 	//	drawString(font, "Saving level..", 8, height - 16, br << 16 | br << 8 | br);
 	//}
 
-	drawCenteredString(font, "Game menu", width / 2, 24, 0xffffff);
+	drawCenteredString(font, I18n::get("menu.game"), width / 2, 24, 0xffffff);
 
 	super::render(xm, ym, a);
 }
 
 void PauseScreen::buttonClicked(Button* button) {
+	if (button == &bAchievementButton) {
+		if (minecraft->options.achievementsEnabled && minecraft->level != NULL && !minecraft->isCreativeMode())
+			minecraft->setScreen(new AchievementsScreen());
+		return;
+	}
 	if (button->id == bEntityButton.id) {
 		if (!minecraft->options.debugScreenEnabled)
 			return;
@@ -236,6 +282,16 @@ void PauseScreen::buttonClicked(Button* button) {
 	}
 
 	if (button->id == bServerVisibility->id) {
+		if (!minecraft->isExtendedMultiplayer() && minecraft->level != NULL &&
+			minecraft->level->getLevelData() != NULL &&
+			minecraft->level->getLevelData()->getWorldType() != WorldType::Old)
+			minecraft->setExtendedMultiplayer(true);
+		if (minecraft->raknetInstance &&
+			(!minecraft->raknetInstance->isServer() || minecraft->netCallback == NULL)) {
+			minecraft->hostMultiplayer();
+			if (minecraft->raknetInstance->isServer() && minecraft->netCallback && minecraft->level)
+				minecraft->netCallback->levelGenerated(minecraft->level);
+		}
 		if (minecraft->raknetInstance && minecraft->netCallback && minecraft->raknetInstance->isServer()) {
 			ServerSideNetworkHandler* ss = (ServerSideNetworkHandler*) minecraft->netCallback;
 			bool allows = !ss->allowsIncomingConnections();
@@ -261,6 +317,6 @@ void PauseScreen::updateServerVisibilityText()
 
 	ServerSideNetworkHandler* ss = (ServerSideNetworkHandler*) minecraft->netCallback;
 	bServerVisibility->msg = ss->allowsIncomingConnections()?
-		"Server is visible"
-	:   "Server is invisible";
+		I18n::get("menu.serverVisible")
+	:   I18n::get("menu.serverInvisible");
 }

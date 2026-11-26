@@ -27,12 +27,14 @@ public:
     }
 
     int getColor(int data) {
-        if ((data & LeafTile::EVERGREEN_LEAF) == LeafTile::EVERGREEN_LEAF) {
+        int leafType = data & LeafTile::LEAF_TYPE_MASK;
+        if (leafType == LeafTile::EVERGREEN_LEAF) {
             return FoliageColor::getEvergreenColor();
         }
-        if ((data & LeafTile::BIRCH_LEAF) == LeafTile::BIRCH_LEAF) {
+        if (leafType == LeafTile::BIRCH_LEAF) {
             return FoliageColor::getBirchColor();
         }
+        if (leafType == 3) return FoliageColor::getJungleColor();
         return FoliageColor::getDefaultColor();
     }
 };

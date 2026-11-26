@@ -34,6 +34,9 @@ Region::~Region() {
 int Region::getTile(int x, int y, int z) {
     if (y < 0) return 0;
     if (y >= Level::DEPTH) return 0;
+	if (!level->getLevelData()->isInfinite() &&
+		(x < 0 || z < 0 || x >= LEVEL_WIDTH || z >= LEVEL_DEPTH))
+		return Tile::invisible_bedrock ? Tile::invisible_bedrock->id : Tile::unbreakable->id;
 
     int xc = (x >> 4) - xc1;
     int zc = (z >> 4) - zc1;
@@ -96,6 +99,41 @@ int Region::getRawBrightness(int x, int y, int z, bool propagate) {
         if (br < 0) br = 0;
         return br;
     }
+	// Mesh lighting samples one cell outside a finite map at its boundary.
+	// Extend edge lighting into that sample so the last terrain row has no
+	// artificial dark seam, while keeping the world geometry bounded.
+	if (!level->getLevelData()->isInfinite()) {
+		const bool outsideFiniteWorld = x < 0 || z < 0 ||
+			x >= LEVEL_WIDTH || z >= LEVEL_DEPTH;
+		// Indev Island's sea occupies Y=0..31.  Out-of-bounds cells are the
+		// invisible bedrock boundary, not a continuation of the bright edge
+		// water column; copying edge light here makes the outermost underwater
+		// blocks visibly brighter than the rows beside them.
+		if (outsideFiniteWorld &&
+			level->getLevelData()->getWorldType() == WorldType::Indev &&
+			level->getLevelData()->getIndevType() == IndevType::Island && y < 32)
+			return 0;
+		if (!outsideFiniteWorld && y < 32 &&
+			level->getLevelData()->getWorldType() == WorldType::Indev &&
+			level->getLevelData()->getIndevType() == IndevType::Island &&
+			(x == 0 || z == 0 || x == LEVEL_WIDTH - 1 || z == LEVEL_DEPTH - 1)) {
+			int innerX = x;
+			int innerZ = z;
+			if (x == 0) innerX = 1;
+			else if (x == LEVEL_WIDTH - 1) innerX = LEVEL_WIDTH - 2;
+			if (z == 0) innerZ = 1;
+			else if (z == LEVEL_DEPTH - 1) innerZ = LEVEL_DEPTH - 2;
+			LevelChunk* edgeChunk = chunks[(x >> 4) - xc1][(z >> 4) - zc1];
+			LevelChunk* innerChunk = chunks[(innerX >> 4) - xc1][(innerZ >> 4) - zc1];
+			const int edgeLight = edgeChunk->getRawBrightness(x & 15, y, z & 15, level->skyDarken);
+			const int innerLight = innerChunk->getRawBrightness(innerX & 15, y, innerZ & 15, level->skyDarken);
+			return edgeLight < innerLight ? edgeLight : innerLight;
+		}
+		if (x < 0) x = 0;
+		else if (x >= LEVEL_WIDTH) x = LEVEL_WIDTH - 1;
+		if (z < 0) z = 0;
+		else if (z >= LEVEL_DEPTH) z = LEVEL_DEPTH - 1;
+	}
 
     int xc = (x >> 4) - xc1;
     int zc = (z >> 4) - zc1;

@@ -5,6 +5,8 @@
 #include "../levelgen/RandomLevelSource.h"
 #include "../levelgen/SkyLevelSource.h"
 #include "../levelgen/AlphaLevelSource.h"
+#include "../levelgen/IndevLevelSource.h"
+#include "../levelgen/EarlyInfdevLevelSource.h"
 #include "../Level.h"
 #include "../biome/BiomeSource.h"
 #include "../biome/FixedBiomeSource.h"
@@ -74,12 +76,29 @@ void Dimension::init()
 		biomeSource = new FixedBiomeSource(
 			winter ? Biome::winter : Biome::alpha, 0.84f, 0.70f);
 	}
+	else if (level->getLevelData()->getWorldType() == WorldType::Indev)
+		biomeSource = new FixedBiomeSource(Biome::indev, 0.84f, 0.70f);
+	else if (level->getLevelData()->getWorldType() == WorldType::EarlyInfdev)
+		biomeSource = new FixedBiomeSource(Biome::earlyInfdev, 0.84f, 0.70f);
 	else
 		biomeSource = new BiomeSource(level);
 }
 
 /*virtual*/
 bool Dimension::isValidSpawn(int x, int z) {
+	if (level->getLevelData()->getWorldType() == WorldType::Indev) {
+		int y = level->getTopTileY(x, z);
+		if (y < 0 || y > Level::DEPTH - 3) return false;
+		int tile = level->getTile(x, y, z);
+		for (int dy = 1; dy <= 2; ++dy) {
+			const Material* material = level->getMaterial(x, y + dy, z);
+			if (material != Material::air && material != Material::topSnow &&
+				material != Material::plant && material != Material::replaceable_plant) return false;
+		}
+		if (tile <= 0 || tile >= Tile::NUM_BLOCK_TYPES || !Tile::tiles[tile] ||
+			!Tile::tiles[tile]->isSolidRender()) return false;
+		return true;
+	}
 	if (level->getLevelData()->getWorldType() == WorldType::Sky ||
 		level->getLevelData()->getWorldType() == WorldType::Alpha) {
         int y = level->getTopTileY(x, z);
@@ -112,6 +131,13 @@ float Dimension::getTimeOfDay(long time, float a) {
 }
 
 ChunkSource* Dimension::createRandomLevelSource() {
+	if (level->getLevelData()->getWorldType() == WorldType::Indev)
+		return new IndevLevelSource(level, level->getSeed(),
+			level->getLevelData()->getIndevType(),
+			!level->isClientSide && level->getLevelData()->getSpawnMobs());
+	if (level->getLevelData()->getWorldType() == WorldType::EarlyInfdev)
+		return new EarlyInfdevLevelSource(level, level->getSeed(),
+			!level->isClientSide && level->getLevelData()->getSpawnMobs());
 	if (level->getLevelData()->getWorldType() == WorldType::Alpha)
 		return new AlphaLevelSource(level, level->getSeed(),
 			!level->isClientSide && level->getLevelData()->getSpawnMobs());

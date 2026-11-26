@@ -34,7 +34,7 @@ void MobRenderer::render(Entity* e, float x, float y, float z, float rot, float 
 	glDisable2(GL_CULL_FACE);
 
 	model->attackTime = getAttackAnim(mob, a);
-	model->riding = false;//mob.isRiding();
+	model->riding = mob->ridingAt != NULL;
 	model->young = mob->isBaby();
 
 	if (armor) {

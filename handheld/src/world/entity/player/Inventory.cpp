@@ -1,4 +1,7 @@
 #include "Inventory.h"
+#include "Player.h"
+#include "../../level/storage/AchievementIds.h"
+#include "../../item/Item.h"
 #include "../../level/material/Material.h"
 #include "../../level/tile/QuartzBlockTile.h"
 #include "../../level/tile/TreeTile.h"
@@ -177,6 +180,7 @@ void Inventory::setupDefault() {
 		addItem(new ItemInstance(Tile::emeraldBlock));
 		addItem(new ItemInstance(Tile::lapisBlock));
 		addItem(new ItemInstance(Tile::obsidian));
+		addItem(new ItemInstance(Tile::unbreakable));
 		addItem(new ItemInstance(Tile::snow));
 		addItem(new ItemInstance(Tile::glass));
         addItem(new ItemInstance(Tile::lightGem));
@@ -255,6 +259,47 @@ void Inventory::setupDefault() {
 #endif
 		addItem(new ItemInstance(Item::bow));
 		addItem(new ItemInstance(Item::sign));
+
+		// Survival-obtainable PE 0.8 items, appended after the original catalogue.
+		// Only add selectable item forms; do not expose block metadata used for
+		// growth stages, rail geometry, or pumpkin placement direction.
+		addItem(new ItemInstance(Tile::pumpkinCompat));
+		addItem(new ItemInstance(Tile::litPumpkinCompat));
+		addItem(new ItemInstance(Item::cake));
+		addItem(new ItemInstance(Tile::ironBarsCompat));
+		addItem(new ItemInstance(Tile::railCompat));
+		addItem(new ItemInstance(Tile::goldenRailCompat));
+		addItem(new ItemInstance(Tile::stairsSpruceCompat));
+		addItem(new ItemInstance(Tile::stairsBirchCompat));
+		addItem(new ItemInstance(Tile::stairsJungleCompat));
+		addItem(new ItemInstance(Tile::cobbleWallCompat, 1, 0));
+		addItem(new ItemInstance(Tile::cobbleWallCompat, 1, 1));
+		addItem(new ItemInstance(Tile::treeTrunk, 1, 3));
+		addItem(new ItemInstance((Tile*)Tile::leaves, 1, 3));
+		for (int woodType = 0; woodType < 4; ++woodType)
+			addItem(new ItemInstance(Tile::woodSlabCompat, 1, woodType));
+		addItem(new ItemInstance(Tile::hayBlockCompat));
+		for (int color = 0; color < 16; ++color)
+			addItem(new ItemInstance(Tile::carpetCompat, 1, color));
+		addItem(new ItemInstance(Tile::coalBlockCompat));
+
+		addItem(new ItemInstance(Item::bucket_empty));
+		addItem(new ItemInstance(Item::bucket_water));
+		addItem(new ItemInstance(Item::bucket_lava));
+		addItem(new ItemInstance(Item::milk));
+		addItem(new ItemInstance(Item::saddle));
+		addItem(new ItemInstance(Item::minecart));
+		addItem(new ItemInstance(Item::minecart_chest));
+		addItem(new ItemInstance(Item::minecart_furnace));
+		addItem(new ItemInstance(Item::melon));
+		addItem(new ItemInstance(Item::pumpkinSeedsCompat));
+		addItem(new ItemInstance(Item::carrotCompat));
+		addItem(new ItemInstance(Item::potatoCompat));
+		addItem(new ItemInstance(Item::bakedPotatoCompat));
+		addItem(new ItemInstance(Item::pumpkinPieCompat));
+		addItem(new ItemInstance(Item::beetrootCompat));
+		addItem(new ItemInstance(Item::beetrootSeedsCompat));
+		addItem(new ItemInstance(Item::beetrootSoupCompat));
 	} else {
 		// Survival starts with an empty inventory, as in the original game.
 	}
@@ -336,7 +381,16 @@ bool Inventory::add( ItemInstance* item ){
 	if (_isCreative || player->hasFakeInventory)
 		return true;
 
-	return super::add(item);
+	const bool added = super::add(item);
+	if (added && item != NULL && Item::ironIngot != NULL && item->id == Item::ironIngot->id)
+		player->awardAchievement(AchievementIds::AcquireHardware);
+	if (added && item != NULL && Item::bread != NULL && item->id == Item::bread->id)
+		player->awardAchievement(AchievementIds::BakeBread);
+	if (added && item != NULL && Item::seeds_wheat != NULL && item->id == Item::seeds_wheat->id)
+		player->awardAchievement(AchievementIds::Farming);
+	if (added && item != NULL && Item::emerald != NULL && item->id == Item::emerald->id)
+		player->awardAchievement(AchievementIds::Diamond);
+	return added;
 }
 
 bool Inventory::removeItem( const ItemInstance* samePtr ) {

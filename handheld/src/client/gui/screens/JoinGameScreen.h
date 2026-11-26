@@ -1,9 +1,11 @@
 #ifndef NET_MINECRAFT_CLIENT_GUI_SCREENS__JoinGameScreen_H__
 #define NET_MINECRAFT_CLIENT_GUI_SCREENS__JoinGameScreen_H__
 
+#include <string>
 #include "../Screen.h"
 #include "../components/Button.h"
 #include "../components/SmallButton.h"
+#include "../components/TextBox.h"
 #include "../components/ScrolledSelectionList.h"
 #include "../../Minecraft.h"
 #include "../../../network/RakNetInstance.h"
@@ -21,7 +23,8 @@ class AvailableGamesList : public ScrolledSelectionList
 public:
 
 	AvailableGamesList(Minecraft* _minecraft, int _width, int _height)
-	:	ScrolledSelectionList(_minecraft, _width, _height, 24, _height - 30, 28)
+	:	ScrolledSelectionList(_minecraft, _width, _height, 24, _height > 82 ? _height - 58 : 24, 28),
+		selectedItem(-1)
 	{
 	}
 
@@ -29,7 +32,7 @@ protected:
 
 	virtual int getNumberOfItems() { return (int)copiedServerList.size(); }
 
-	virtual void selectItem(int item, bool doubleClick) { selectedItem = item; }
+	virtual void selectItem(int item, bool doubleClick);
 	virtual bool isSelectedItem(int item) { return item == selectedItem; }
 
 	virtual void renderBackground() {}
@@ -66,9 +69,35 @@ public:
 
 	bool isInGameScreen();
 private:
-	Button bJoin;
 	Button bBack;
+	Button bMode;
+	Button bServer;
 	AvailableGamesList* gamesList;
+	void joinSelectedServer();
+};
+
+// Manual address entry is shared by Java and PE layouts; button styles are
+// selected at runtime to match the active UI.
+class DirectConnectScreen: public Screen
+{
+public:
+	DirectConnectScreen();
+	virtual ~DirectConnectScreen();
+	void init();
+	void setupPositions();
+	void tick();
+	void render(int xm, int ym, float a);
+	void buttonClicked(Button* button);
+	void keyPressed(int eventKey);
+	bool handleBackEvent(bool isDown);
+	bool isInGameScreen();
+private:
+	Button* bBack;
+	Button* bTitle;
+	Button* bConnect;
+	TextBox addressBox;
+	TextBox portBox;
+	std::string errorMessage;
 };
 
 #endif /*NET_MINECRAFT_CLIENT_GUI_SCREENS__JoinGameScreen_H__*/

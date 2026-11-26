@@ -6,6 +6,7 @@
 #include "../../renderer/Tesselator.h"
 #include "../../../SharedConstants.h"
 #include "../../renderer/Textures.h"
+#include "../../../locale/I18n.h"
 
 ProgressScreen::ProgressScreen(bool savingWorld)
 :	ticks(0),
@@ -36,7 +37,7 @@ void ProgressScreen::render( int xm, int ym, float a )
 
 	if (savingWorld) {
 		glEnable2(GL_BLEND);
-		drawCenteredString(minecraft->font, "Saving world...", width / 2,
+		drawCenteredString(minecraft->font, I18n::get("progress.savingWorld"), width / 2,
 			height / 2 - 4, 0xffffff);
 		glDisable2(GL_BLEND);
 		sleepMs(50);
@@ -72,7 +73,7 @@ void ProgressScreen::render( int xm, int ym, float a )
 
     glEnable2(GL_BLEND);
 
-	const char* title = "Generating world";
+	const std::string title = I18n::get("progress.generatingWorld");
 	minecraft->font->drawShadow(title, (float)((width - minecraft->font->width(title)) / 2), (float)(height / 2 - 4 - 16), 0xffffff);
 
 	const char* status = minecraft->getProgressMessage();
@@ -82,8 +83,8 @@ void ProgressScreen::render( int xm, int ym, float a )
 	minecraft->font->drawShadow(status, (float)progressLeft, (float)progressY, 0xffffff);
 
 #if APPLE_DEMO_PROMOTION
-	drawCenteredString(minecraft->font, "This demonstration version", width/2, progressY + 36, 0xffffff);
-    drawCenteredString(minecraft->font, "does not allow saving games", width/2, progressY + 46, 0xffffff);
+	drawCenteredString(minecraft->font, I18n::get("progress.demoLine1"), width/2, progressY + 36, 0xffffff);
+    drawCenteredString(minecraft->font, I18n::get("progress.demoLine2"), width/2, progressY + 46, 0xffffff);
 #endif
     
 	// If we're locating the server, show our famous spinner!
@@ -107,6 +108,6 @@ void ProgressScreen::tick() {
 
 	// After 10 seconds of not connecting -> write an error message and go back
 	if (++ticks == 10 * SharedConstants::TicksPerSecond && minecraft->getProgressStatusId() == 0) {
-		minecraft->setScreen( new DisconnectionScreen("Could not connect to server. Try again.") );
+		minecraft->setScreen( new DisconnectionScreen(I18n::get("multiplayer.connectionFailed")) );
 	}
 }

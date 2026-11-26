@@ -67,6 +67,7 @@ public:
 		static const Option SKIN_MENU;
 		static const Option TOUCH_SNEAK;
 		static const Option DEBUG_SCREEN;
+		static const Option ACHIEVEMENTS;
 		static const Option JAVA_UI;
 
 		static const Option PIXELS_PER_MILLIMETER;
@@ -153,6 +154,7 @@ public:
     KeyMapping keyBuild;
     KeyMapping keyDrop;
     KeyMapping keyChat;
+    KeyMapping keyScreenshot;
     KeyMapping keyFog;
     KeyMapping keySneak;
 	KeyMapping keyCraft;
@@ -164,7 +166,7 @@ public:
 	KeyMapping keyMenuOk;
 	KeyMapping keyMenuCancel;
 
-    KeyMapping* keyMappings[16];
+    KeyMapping* keyMappings[17];
 
 	/*protected*/ Minecraft* minecraft;
     ///*private*/ File optionsFile;
@@ -179,6 +181,7 @@ public:
     bool renderDebug;
 	// Enables the F3 debug screen and its touch/pause-screen button.
 	bool debugScreenEnabled;
+	bool achievementsEnabled;
 
     bool isFlying;
     bool smoothCamera;
@@ -188,6 +191,9 @@ public:
     int guiScale;
 	int dpadSize;
 	std::string username;
+	std::string languageCode;
+	std::string lastServerAddress;
+	int lastServerPort;
 
 	bool serverVisible;
 	bool isJoyTouchArea;
@@ -222,6 +228,7 @@ public:
 		thirdPersonViewMode = THIRD_PERSON_FIRST;
 		activeDefaultProfile = DefaultProfile::DesktopDefault;
 		javaUi = false;
+		languageCode = "system";
 	}
 
 	void initDefaultValues(DefaultProfile profile = DefaultProfile::DesktopDefault);
@@ -322,6 +329,7 @@ public:
 			debugScreenEnabled = !debugScreenEnabled;
 			if (!debugScreenEnabled) renderDebug = false;
 		}
+		if (option == &Option::ACHIEVEMENTS) achievementsEnabled = !achievementsEnabled;
 		if (option == &Option::JAVA_UI) javaUi = !javaUi;
 		if (option == &Option::VIEW_BOBBING)	bobView = !bobView;
 		if (option == &Option::THIRD_PERSON) {
@@ -427,6 +435,8 @@ public:
 			return touchSneak;
 		if (item == &Option::DEBUG_SCREEN)
 			return debugScreenEnabled;
+		if (item == &Option::ACHIEVEMENTS)
+			return achievementsEnabled;
 		if (item == &Option::JAVA_UI)
 			return javaUi;
 		return false;

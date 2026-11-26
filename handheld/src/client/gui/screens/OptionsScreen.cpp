@@ -16,14 +16,29 @@
 #include "../../renderer/gles.h"
 #include "../../../platform/input/Mouse.h"
 #include "../../../util/Mth.h"
-OptionsScreen::OptionsScreen(bool skinOnly)
+
+namespace
+{
+	int skinPaneIndex()
+	{
+#if defined(WIN32)
+		return 6;
+#else
+		return 5;
+#endif
+	}
+}
+
+OptionsScreen::OptionsScreen(bool skinOnly, int initialCategory)
 : btnClose(NULL),
   bHeader(NULL),
   currentOptionPane(NULL),
   usernameBox(NULL),
-  selectedCategory(0),
+  selectedCategory(initialCategory),
   _resettingOptions(false),
   _skinOnly(skinOnly),
+	_languageChangePending(false),
+	_pendingLanguageMode(),
   _catScrollY(0),
   _catScrollVelocity(0),
   _catContentHeight(0),
@@ -61,7 +76,7 @@ OptionsScreen::~OptionsScreen() {
 }
 
 void OptionsScreen::init() {
-	bHeader = new Touch::THeader(0, _skinOnly ? I18n::get("options.category.skin") : "Options");
+	bHeader = new Touch::THeader(0, _skinOnly ? I18n::get("options.category.skin") : I18n::get("options.title"));
 	btnClose = new ImageButton(1, "");
 	ImageDef def;
 	def.name = "gui/touchgui.png";
@@ -79,6 +94,9 @@ void OptionsScreen::init() {
 		b = new Touch::TButton(4, I18n::get("options.category.graphics"));   b->width = 80; b->height = 28; categoryButtons.push_back(b);
 		b = new Touch::TButton(5, I18n::get("options.category.audio"));      b->width = 80; b->height = 28; categoryButtons.push_back(b);
 		b = new Touch::TButton(6, I18n::get("options.category.additional")); b->width = 80; b->height = 28; categoryButtons.push_back(b);
+#if defined(WIN32)
+		b = new Touch::TButton(7, I18n::get("options.category.language"));   b->width = 80; b->height = 28; categoryButtons.push_back(b);
+#endif
 	}
 	buttons.push_back(bHeader);
 	buttons.push_back(btnClose);
@@ -87,8 +105,8 @@ void OptionsScreen::init() {
 		tabButtons.push_back(*it);
 	}
 	generateOptionScreens();
-	if (_skinOnly && optionPanes.size() > 5)
-		currentOptionPane = optionPanes[5];
+	if (_skinOnly && optionPanes.size() > static_cast<size_t>(skinPaneIndex()))
+		currentOptionPane = optionPanes[skinPaneIndex()];
 
 }
 void OptionsScreen::setupPositions() {
@@ -104,12 +122,12 @@ void OptionsScreen::setupPositions() {
 	bHeader->height = headerH;
 
 	if (_skinOnly) {
-		if (optionPanes.size() > 5) {
-			optionPanes[5]->x = 0;
-			optionPanes[5]->y = headerH + 2;
-			optionPanes[5]->width = width;
-			optionPanes[5]->setupPositions();
-			currentOptionPane = optionPanes[5];
+		if (optionPanes.size() > static_cast<size_t>(skinPaneIndex())) {
+			optionPanes[skinPaneIndex()]->x = 0;
+			optionPanes[skinPaneIndex()]->y = headerH + 2;
+			optionPanes[skinPaneIndex()]->width = width;
+			optionPanes[skinPaneIndex()]->setupPositions();
+			currentOptionPane = optionPanes[skinPaneIndex()];
 		}
 		return;
 	}
@@ -239,6 +257,9 @@ void OptionsScreen::selectCategory( int index ) {
 
 void OptionsScreen::generateOptionScreens() {
 	optionPanes.push_back(new OptionsPane());
+#if defined(WIN32)
+	optionPanes.push_back(new OptionsPane());
+#endif
 	optionPanes.push_back(new OptionsPane());
 	optionPanes.push_back(new OptionsPane());
 	optionPanes.push_back(new OptionsPane());
@@ -246,7 +267,8 @@ void OptionsScreen::generateOptionScreens() {
 	optionPanes.push_back(new OptionsPane());
 	// Game
 	OptionsGroup& gameGroup = optionPanes[0]->createOptionsGroup("options.group.game");
-	usernameBox = gameGroup.addTextInput("Username", "Username", minecraft->options.username);
+	usernameBox = gameGroup.addTextInput(I18n::get("options.username"),
+		I18n::get("options.username"), minecraft->options.username);
 	gameGroup.addOptionItem(&Options::Option::DIFFICULTY, minecraft)
 		.addOptionItem(&Options::Option::THIRD_PERSON, minecraft)
 		.addOptionItem(&Options::Option::SERVER_VISIBLE, minecraft)
@@ -285,17 +307,24 @@ void OptionsScreen::generateOptionScreens() {
 		.addOptionItem(&Options::Option::TOUCH_SNEAK, minecraft)
 		.addOptionItem(&Options::Option::BETA_VISUALS, minecraft)
 		.addOptionItem(&Options::Option::DEBUG_SCREEN, minecraft)
-		.addDisabledItem("Chinese", "Coming soon");
+		.addOptionItem(&Options::Option::ACHIEVEMENTS, minecraft);
+
+	// Language is currently exposed in the Win32 native settings page.
+#if defined(WIN32)
+	optionPanes[5]->createOptionsGroup("options.category.language")
+		.addDescription(I18n::get("options.language.mode.origin.description"))
+		.addLanguageModes(minecraft, this);
+#endif
 
 	// Skin: choose the model explicitly; imported skins are always 64x64.
-	OptionsGroup& skinGroup = optionPanes[5]->createOptionsGroup("options.category.skin");
+	OptionsGroup& skinGroup = optionPanes[skinPaneIndex()]->createOptionsGroup("options.category.skin");
 	skinGroup
 		.addOptionItem(&Options::Option::SKIN_ARM_TYPE, minecraft)
-		.addDescription("Choose Classic or Slim model")
+		.addDescription(I18n::get("options.skinArmDescription"))
 		.addImportSkinItem(minecraft)
-		.addDescription("Use a 64x64 PNG skin")
+		.addDescription(I18n::get("options.skinPngDescription"))
 		.addClearSkinCacheItem(minecraft)
-		.addDescription("Restart the game to apply skin changes");
+		.addDescription(I18n::get("options.skinRestartDescription"));
 // 	int mojangGroup = optionPanes[0]->createOptionsGroup("Mojang");
 // 	static const int arr[] = {5,4,3,15};
 // 	std::vector<int> vec (arr, arr + sizeof(arr) / sizeof(arr[0]) );
@@ -422,12 +451,22 @@ void OptionsScreen::keyboardNewChar(char inputChar)
 }
 
 void OptionsScreen::tick() {
+	if (_languageChangePending) {
+		const int category = selectedCategory;
+		saveUsername();
+		minecraft->options.languageCode = _pendingLanguageMode;
+		minecraft->options.save();
+		I18n::loadLanguage(minecraft->platform(), minecraft->options.languageCode);
+		minecraft->setScreen(new OptionsScreen(false, category));
+		return;
+	}
 	if (minecraft->consumeOptionsResetRequest()) {
 		// Reset before replacing this screen. OptionsScreen::removed() normally
 		// saves the username text box, so suppress that cleanup for this path.
 		_resettingOptions = true;
 		const bool inputModeChanged = minecraft->options.useTouchScreen;
 		minecraft->options.initDefaultValues(Options::DefaultProfile::DesktopDefault);
+		I18n::loadLanguage(minecraft->platform(), minecraft->options.languageCode);
 		minecraft->options.deleteSavedOptions();
 		minecraft->options.syncAmbientOcclusion();
 		if (inputModeChanged)
@@ -456,4 +495,20 @@ void OptionsScreen::tick() {
 	if(currentOptionPane != NULL)
 		currentOptionPane->tick(minecraft);
 	super::tick();
+}
+
+void OptionsScreen::requestLanguageChange(const std::string& languageMode)
+{
+	if (languageMode != "origin" && languageMode != "system" &&
+		languageMode != "en_US" && languageMode != "zh_CN")
+		return;
+	if (minecraft == NULL || minecraft->options.languageCode == languageMode)
+		return;
+	_pendingLanguageMode = languageMode;
+	_languageChangePending = true;
+}
+
+const std::string& OptionsScreen::getLanguageMode() const
+{
+	return minecraft->options.languageCode;
 }

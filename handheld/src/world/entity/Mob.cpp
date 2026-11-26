@@ -486,7 +486,8 @@ void Mob::knockback( Entity* source, int dmg, float xd, float zd )
 
 void Mob::die( Entity* source )
 {
-	if (deathScore > 0 && source != NULL) source->awardKillScore(this, deathScore);
+	if (source != NULL && (deathScore > 0 || getCreatureBaseType() == MobTypes::BaseEnemy))
+		source->awardKillScore(this, deathScore);
 
 	if (!level->isClientSide) {
 		if (!isBaby()) {
@@ -690,6 +691,14 @@ void Mob::aiStep()
 	//@todo? 30 lines of code here in java version
 
 	TIMER_PUSH("ai");
+	if (ridingAt && !ridingAt->removed) {
+		ridingAt->positionRider(this);
+		xxa = yya = yRotA = 0;
+		jumping = false;
+		TIMER_POP();
+		return;
+	}
+	if (ridingAt && ridingAt->removed) ride(NULL);
 	if (isImmobile()) {
 		jumping = false;
 		xxa = 0;

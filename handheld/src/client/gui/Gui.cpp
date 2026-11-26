@@ -202,13 +202,14 @@ void Gui::handleClick(int button, int x, int y) {
 		else
 		{
 			minecraft->player->inventory->selectSlot(slot);
-			itemNameOverlayTime = 0;
+			showSelectedItemName();
 		}
 	}
 }
 
 void Gui::handleKeyPressed(int key)
 {
+	const int previousSlot = minecraft->player->inventory->selected;
 	if (key == 99)
 	{
 		if (minecraft->player->inventory->selected > 0)
@@ -227,6 +228,16 @@ void Gui::handleKeyPressed(int key)
 	{
 		minecraft->screenChooser.setScreen(SCREEN_BLOCKSELECTION);
 	}
+	if (minecraft->player->inventory->selected != previousSlot)
+		showSelectedItemName();
+}
+
+void Gui::showSelectedItemName()
+{
+	if (minecraft == NULL || minecraft->player == NULL ||
+		minecraft->player->inventory == NULL)
+		return;
+	itemNameOverlayTime = 0;
 }
 
 void Gui::tick() {

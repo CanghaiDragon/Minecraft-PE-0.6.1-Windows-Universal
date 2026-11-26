@@ -30,12 +30,15 @@ public:
 
 	int width(const std::string& str);
 	int height(const std::string& str);
+	int lineHeightFor(const std::string& str) const;
 
 	static std::string sanitize(const std::string& str);
 private:
 	void buildChar(unsigned char i, float x = 0, float y = 0);
+	void buildUnicodeChar(unsigned int codepoint, float x, float y);
 	void drawSlow(const std::string& str, float x, float y, int color, bool darken = false);
 	void drawSlow(const char* str, float x, float y, int color, bool darken = false);
+	int codepointWidth(unsigned int codepoint) const;
 public:
 	int fontTexture;
 	int lineHeight;

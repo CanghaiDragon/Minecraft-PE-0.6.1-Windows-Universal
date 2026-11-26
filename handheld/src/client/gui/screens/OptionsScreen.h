@@ -17,13 +17,15 @@ class OptionsScreen: public Screen
 
 public:
 	// Show only the existing skin option pane when entered from the start menu.
-	OptionsScreen(bool skinOnly = false);
+	OptionsScreen(bool skinOnly = false, int initialCategory = 0);
 	~OptionsScreen();
 	void setupPositions();
 	void buttonClicked( Button* button );
 	void render(int xm, int ym, float a);
 	void removed();
 	void selectCategory(int index);
+	void requestLanguageChange(const std::string& languageMode);
+	const std::string& getLanguageMode() const;
 
 	virtual void mouseClicked( int x, int y, int buttonNum );
 	virtual void mouseReleased( int x, int y, int buttonNum );
@@ -42,6 +44,8 @@ private:
 	int selectedCategory;
 	bool _resettingOptions;
 	bool _skinOnly;
+	bool _languageChangePending;
+	std::string _pendingLanguageMode;
 
 	// Sidebar scroll state
 	float _catScrollY;

@@ -40,8 +40,11 @@ public:
     void render(Tesselator& t, float a, float xa, float ya, float za, float xa2, float za2) {
         float u0 = ((tex & 15) + uo / 4.0f) / 16.0f;
         float u1 = u0 + 0.999f / 16.0f / 4;
-        float v0 = ((tex >> 4) + vo / 4.0f) / 16.0f;
-        float v1 = v0 + 0.999f / 16.0f / 4;
+        // terrain.png now has 32 rows (the original 0.6 atlas in the upper
+        // half and the 0.8 atlas in the lower half). Keep each 4x4 particle
+        // fragment within its tile using the full atlas height.
+        float v0 = ((tex >> 4) + vo / 4.0f) / 32.0f;
+        float v1 = v0 + 0.999f / 32.0f / 4;
         float r = 0.1f * size;
 
         float x = (float) (xo + (this->x - xo) * a - xOff);

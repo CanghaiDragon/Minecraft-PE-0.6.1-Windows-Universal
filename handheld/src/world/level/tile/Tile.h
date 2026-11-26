@@ -158,12 +158,12 @@ public:
     static Tile* sandStone;
     static Tile* musicBlock;
     static Tile* bed;
-    static Tile* unused_27;
+    static Tile* goldenRailCompat;
     static Tile* unused_28;
     static Tile* unused_29;
     static Tile* unused_30;
     static Tile* tallgrass;
-    static Tile* unused_32;
+    static Tile* deadBushCompat;
     static Tile* unused_33;
     static Tile* unused_34;
     static Tile* unused_36;
@@ -246,6 +246,28 @@ public:
 	static Tile* stairs_sandStone;
 	static Tile* quartzBlock;
 	static Tile* stairs_quartz;
+
+	// Basic compatibility registrations for MCPE 0.8 build 2+ block IDs.
+	// These use generic cube behavior; the saved block ID and metadata remain
+	// intact, while specialized geometry/gameplay is intentionally omitted.
+	static Tile* ironBarsCompat;
+	static Tile* cobbleWallCompat;
+	static Tile* carrotsCompat;
+	static Tile* potatoesCompat;
+	static Tile* hayBlockCompat;
+	static Tile* carpetCompat;
+	static Tile* coalBlockCompat;
+	static Tile* beetrootCompat;
+	static Tile* pumpkinStemCompat;
+	static Tile* railCompat;
+	static Tile* pumpkinCompat;
+	static Tile* litPumpkinCompat;
+	static Tile* cakeCompat;
+	static Tile* woodSlabCompat;
+	static Tile* doubleWoodSlabCompat;
+	static Tile* stairsSpruceCompat;
+	static Tile* stairsBirchCompat;
+	static Tile* stairsJungleCompat;
 
 	// invisible bedrock is used to block off empty chunks (i.e. prevent player movement)
 	static Tile* invisible_bedrock;

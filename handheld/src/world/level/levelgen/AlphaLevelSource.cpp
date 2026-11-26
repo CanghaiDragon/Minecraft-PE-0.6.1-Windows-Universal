@@ -145,8 +145,9 @@ void AlphaLevelSource::prepareHeights(int xOffs, int zOffs, unsigned char* block
 							// Alpha uses moving water in its raw generator. The
 							// PE tile is kept here so the normal fluid system
 							// remains responsible for subsequent updates.
-							blocks[offs] = value > 0
-								? (unsigned char)Tile::rock->id
+							blocks[offs] = worldY == 0
+								? (unsigned char)Tile::unbreakable->id
+								: value > 0 ? (unsigned char)Tile::rock->id
 								: (worldY < WATER_HEIGHT
 									? (unsigned char)((winter && worldY == WATER_HEIGHT - 1)
 										? Tile::ice->id : Tile::water->id) : 0);
@@ -345,6 +346,24 @@ void AlphaLevelSource::postProcess(ChunkSource* parent, int xt, int zt) {
 	const int xo = xt * 16;
 	const int zo = zt * 16;
 	Biome* biome = level->getBiomeSource()->getBiome(xo + 16, zo + 16);
+
+	// Lakes are part of the Alpha population pass, alongside its ore features.
+	if (populationRandom.nextInt(4) == 0) {
+		LakeFeature feature(Tile::calmWater->id);
+		feature.place(level, &populationRandom,
+			xo + populationRandom.nextInt(16) + 8,
+			populationRandom.nextInt(128),
+			zo + populationRandom.nextInt(16) + 8);
+	}
+	if (populationRandom.nextInt(8) == 0) {
+		const int x = xo + populationRandom.nextInt(16) + 8;
+		const int y = populationRandom.nextInt(populationRandom.nextInt(120) + 8);
+		const int z = zo + populationRandom.nextInt(16) + 8;
+		if (y < 64 || populationRandom.nextInt(10) == 0) {
+			LakeFeature feature(Tile::calmLava->id);
+			feature.place(level, &populationRandom, x, y, z);
+		}
+	}
 
 	// Alpha's first population pass is dungeon generation. The current PE
 	// tree/feature layer has no compatible dungeon + mob-spawner implementation,

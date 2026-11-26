@@ -476,6 +476,30 @@ void Level::setInitialSpawn() {
         isFindingSpawn = false;
         return;
     }
+	if (levelData.getWorldType() == WorldType::Indev) {
+		isFindingSpawn = true;
+        const bool foundSpawn = findSkySpawn(LEVEL_WIDTH / 2, LEVEL_DEPTH / 2);
+		isFindingSpawn = false;
+		if (_isNew && foundSpawn) {
+			const int sx = levelData.getXSpawn();
+			const int sy = levelData.getYSpawn();
+			const int sz = levelData.getZSpawn();
+			const int floorY = sy;
+			for (int x = sx - 3; x <= sx + 3; ++x)
+				for (int y = floorY; y <= floorY + 4; ++y)
+					for (int z = sz - 3; z <= sz + 3; ++z) {
+						int tile = 0;
+						if (y == floorY) tile = Tile::rock->id;
+						else if (x == sx - 3 || x == sx + 3 || z == sz - 3 || z == sz + 3 || y == floorY + 4)
+							tile = Tile::wood->id;
+						if (z == sz - 3 && x == sx && y >= floorY + 1 && y <= floorY + 2) tile = 0;
+						setTileNoUpdate(x, y, z, tile);
+					}
+			setTileNoUpdate(sx - 2, floorY + 2, sz, Tile::torch->id);
+			setTileNoUpdate(sx + 2, floorY + 2, sz, Tile::torch->id);
+		}
+		return;
+	}
     isFindingSpawn = true;
     // Infinite worlds start at the center of the first chunk, not the corner.
     int xSpawn = levelData.isInfinite() ? 8 : CHUNK_CACHE_WIDTH * CHUNK_WIDTH / 2;
@@ -499,7 +523,9 @@ void Level::setInitialSpawn() {
 
 /*public*/
 void Level::validateSpawn() {
-    if (levelData.getWorldType() == WorldType::Sky) {
+    if (levelData.getWorldType() == WorldType::Sky ||
+		(levelData.getWorldType() == WorldType::Indev &&
+		levelData.getIndevType() == IndevType::Floating)) {
         findSkySpawn(levelData.getXSpawn(), levelData.getZSpawn());
         return;
     }
@@ -525,7 +551,7 @@ void Level::validateSpawn() {
 }
 
 int Level::getTopTile(int x, int z) {
-    if (levelData.getWorldType() == WorldType::Sky || levelData.getWorldType() == WorldType::Alpha) {
+    if (levelData.getWorldType() == WorldType::Sky || levelData.getWorldType() == WorldType::Alpha || levelData.getWorldType() == WorldType::Indev) {
         int y = getTopTileY(x, z);
         return y < 0 ? 0 : getTile(x, y, z);
     }
@@ -537,7 +563,7 @@ int Level::getTopTile(int x, int z) {
 }
 
 int Level::getTopTileY(int x, int z) {
-    if (levelData.getWorldType() == WorldType::Sky || levelData.getWorldType() == WorldType::Alpha) {
+    if (levelData.getWorldType() == WorldType::Sky || levelData.getWorldType() == WorldType::Alpha || levelData.getWorldType() == WorldType::Indev) {
         for (int y = DEPTH - 1; y >= 0; --y) {
             const Material* material = getMaterial(x, y, z);
             // Snow layers and small plants do not replace the spawn's supporting block.
@@ -591,6 +617,9 @@ int Level::getTile(int x, int y, int z) {
     //}
     if (y < 0) return 0;
     if (y >= DEPTH) return 0;
+	if (!levelData.isInfinite() &&
+		(x < 0 || z < 0 || x >= LEVEL_WIDTH || z >= LEVEL_DEPTH))
+		return Tile::invisible_bedrock != NULL ? Tile::invisible_bedrock->id : Tile::unbreakable->id;
 	//if (z == 128) {
 	//	int a = 0;
 	//}
@@ -645,6 +674,7 @@ bool Level::setTileAndDataNoUpdate(int x, int y, int z, int tile, int data) {
     //}
     if (y < 0) return false;
     if (y >= DEPTH) return false;
+	if (!levelData.isInfinite() && (x < 0 || z < 0 || x >= LEVEL_WIDTH || z >= LEVEL_DEPTH)) return false;
     LevelChunk* c = getChunk(x >> 4, z >> 4);
     return c->setTileAndData(x & 15, y, z & 15, tile, data);
 }
@@ -655,6 +685,7 @@ bool Level::setTileNoUpdate(int x, int y, int z, int tile) {
     //}
     if (y < 0) return false;
     if (y >= DEPTH) return false;
+	if (!levelData.isInfinite() && (x < 0 || z < 0 || x >= LEVEL_WIDTH || z >= LEVEL_DEPTH)) return false;
     LevelChunk* c = getChunk(x >> 4, z >> 4);
     return c->setTile(x & 15, y, z & 15, tile);
 }
@@ -826,6 +857,39 @@ int Level::getRawBrightness(int x, int y, int z, bool propagate) {
         if (br < 0) br = 0;
         return br;
     }
+	// Match Region's finite-world edge sampling. Tile renderers and other
+	// callers that query Level directly must see the same edge-column light,
+	// including underwater Indev Island blocks, instead of an unloaded chunk.
+	if (!levelData.isInfinite()) {
+		const bool outsideFiniteWorld = x < 0 || z < 0 ||
+			x >= LEVEL_WIDTH || z >= LEVEL_DEPTH;
+		// Keep direct light queries consistent with Region. Island's invisible
+		// boundary must not reflect the light from the outermost water column
+		// back onto the underwater side faces and corner samples.
+		if (outsideFiniteWorld && levelData.getWorldType() == WorldType::Indev &&
+			levelData.getIndevType() == IndevType::Island && y < 32)
+			return 0;
+		if (!outsideFiniteWorld && y < 32 &&
+			levelData.getWorldType() == WorldType::Indev &&
+			levelData.getIndevType() == IndevType::Island &&
+			(x == 0 || z == 0 || x == LEVEL_WIDTH - 1 || z == LEVEL_DEPTH - 1)) {
+			int innerX = x;
+			int innerZ = z;
+			if (x == 0) innerX = 1;
+			else if (x == LEVEL_WIDTH - 1) innerX = LEVEL_WIDTH - 2;
+			if (z == 0) innerZ = 1;
+			else if (z == LEVEL_DEPTH - 1) innerZ = LEVEL_DEPTH - 2;
+			LevelChunk* edgeChunk = getChunk(x >> 4, z >> 4);
+			LevelChunk* innerChunk = getChunk(innerX >> 4, innerZ >> 4);
+			const int edgeLight = edgeChunk->getRawBrightness(x & 15, y, z & 15, skyDarken);
+			const int innerLight = innerChunk->getRawBrightness(innerX & 15, y, innerZ & 15, skyDarken);
+			return edgeLight < innerLight ? edgeLight : innerLight;
+		}
+		if (x < 0) x = 0;
+		else if (x >= LEVEL_WIDTH) x = LEVEL_WIDTH - 1;
+		if (z < 0) z = 0;
+		else if (z >= LEVEL_DEPTH) z = LEVEL_DEPTH - 1;
+	}
 
     LevelChunk* c = getChunk(x >> 4, z >> 4);
     x &= 15;
@@ -1249,6 +1313,7 @@ int Level::getSkyDarken(float a) {
 }
 
 Vec3 Level::getSkyColor(Entity* source, float a) {
+	if (levelData.getWorldType() == WorldType::EarlyInfdev) return Vec3(0.0f, 0.0f, 1.0f);
     float td = getTimeOfDay(a);
 
 	float br = Mth::cos(td * Mth::PI * 2) * 2 + 0.5f;
@@ -1271,6 +1336,7 @@ Vec3 Level::getSkyColor(Entity* source, float a) {
 }
 
 Vec3 Level::getBetaSkyColor(Entity* source, float a) {
+	if (levelData.getWorldType() == WorldType::EarlyInfdev) return Vec3(0.0f, 0.0f, 1.0f);
 	// WorldProviderSky fixes the celestial angle at daytime.  Preserve that
 	// visual behaviour only for the Java/Beta renderer; PE rendering continues
 	// to use its normal sky palette and day/night treatment.

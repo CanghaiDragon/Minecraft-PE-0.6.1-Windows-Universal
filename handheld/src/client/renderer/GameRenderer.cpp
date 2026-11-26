@@ -28,6 +28,8 @@
 #include "Textures.h"
 #include "../gui/components/ImageButton.h"
 #include "Tesselator.h"
+#include "../../world/item/Item.h"
+#include "../../world/item/ItemInstance.h"
 
 static int _shTicks = -1;
 
@@ -347,6 +349,15 @@ void GameRenderer::renderLevel(float a) {
 		else glDisable2(GL_ALPHA_TEST);
         glDisable2(GL_BLEND);
         glEnable2(GL_CULL_FACE);
+		if (mc->options.fancyGraphics &&
+			mc->level->getLevelData()->getWorldType() == WorldType::Indev) {
+			glEnable2(GL_DEPTH_TEST);
+			glDepthMask(GL_TRUE);
+			levelRenderer->renderIndevGround(a);
+			const int indevType = mc->level->getLevelData()->getIndevType();
+			if (indevType == IndevType::Island || indevType == IndevType::Floating)
+				levelRenderer->renderIndevWater(a);
+		}
 
 		TIMER_POP_PUSH("terrain-0");
         levelRenderer->render(cameraEntity, 0, a);
@@ -434,6 +445,19 @@ void GameRenderer::renderLevel(float a) {
 			TIMER_POP_PUSH("beta-clouds");
 			levelRenderer->renderBetaClouds(a);
 			glDisable2(GL_FOG);
+		}
+		if (mc->options.fancyGraphics && !mc->options.betaVisuals &&
+			mc->level->getLevelData()->getWorldType() == WorldType::Indev &&
+			mc->level->getLevelData()->getIndevType() == IndevType::Floating) {
+			glDepthMask(GL_FALSE);
+			glDisable2(GL_ALPHA_TEST);
+			glFogf2(GL_FOG_START, renderDistance * 4.2f * 0.6f);
+			glFogf2(GL_FOG_END, renderDistance * 4.2f);
+			levelRenderer->renderClouds(a);
+			glFogf2(GL_FOG_START, renderDistance * 0.6f);
+			glFogf2(GL_FOG_END, renderDistance);
+			glDepthMask(GL_TRUE);
+			glEnable2(GL_ALPHA_TEST);
 		}
 
 		const bool snowWeather =
@@ -758,7 +782,11 @@ bool GameRenderer::updateFreeformPickDirection(float a, Vec3& outDir) {
     //sw.stop();
     //sw.printEvery(30, "unproject ");
 
-    const HitResult& hit = mc->hitResult = mc->level->clip(p0, p1, false);
+    ItemInstance* selectedItem = mc->player && mc->player->inventory
+		? mc->player->inventory->getSelected() : NULL;
+	const bool pickLiquid = selectedItem && Item::bucket_empty
+		&& selectedItem->id == Item::bucket_empty->id;
+	const HitResult& hit = mc->hitResult = mc->level->clip(p0, p1, pickLiquid);
 
     // If in 3rd person view - verify that the hit target is within range
     if (!firstPerson && hit.isHit()) {
@@ -779,6 +807,10 @@ void GameRenderer::pick(float a) {
     bool isPicking = true;
 
     bool freeform = mc->useTouchscreen()  && !mc->options.isJoyTouchArea;
+	ItemInstance* selectedItem = mc->player && mc->player->inventory
+		? mc->player->inventory->getSelected() : NULL;
+	const bool pickLiquid = selectedItem && Item::bucket_empty
+		&& selectedItem->id == Item::bucket_empty->id;
     if (freeform) {
         isPicking = updateFreeformPickDirection(a, pickDirection);
     } else {
@@ -786,7 +818,7 @@ void GameRenderer::pick(float a) {
 		if (mc->options.isThirdPersonFront())
 			viewDirection = viewDirection * -1.0f;
 		Vec3 from = mc->cameraTargetPlayer->getPos(a);
-		mc->hitResult = mc->level->clip(from, from + viewDirection * range);
+		mc->hitResult = mc->level->clip(from, from + viewDirection * range, pickLiquid);
 		pickDirection = viewDirection;
     }
 
@@ -1089,7 +1121,10 @@ void GameRenderer::prepareAndRenderClouds( LevelRenderer* levelRenderer, float a
 	levelRenderer->renderSky(a);
 	glFogf2(GL_FOG_START, renderDistance * 4.2f * 0.6f);
 	glFogf2(GL_FOG_END, renderDistance * 4.2f);
-	levelRenderer->renderClouds(a);
+	const bool deferIndevFloatingClouds = mc->level->getLevelData()->getWorldType() == WorldType::Indev &&
+		mc->level->getLevelData()->getIndevType() == IndevType::Floating;
+	if (!deferIndevFloatingClouds)
+		levelRenderer->renderClouds(a);
 	glFogf2(GL_FOG_START, renderDistance  * 0.6f);
 	glFogf2(GL_FOG_END, renderDistance);
 	glDisable2(GL_FOG);

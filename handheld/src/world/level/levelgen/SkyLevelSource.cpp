@@ -1,4 +1,5 @@
 #include "SkyLevelSource.h"
+#include "feature/LakeFeature.h"
 #include "../Level.h"
 #include "../MobSpawner.h"
 #include "../biome/BiomeSource.h"
@@ -272,6 +273,21 @@ void SkyLevelSource::postProcess(ChunkSource* parent, int xt, int zt) {
     uint32_t zScale = (uint32_t)(random.nextInt() / 2 * 2 + 1);
     uint32_t seed = ((uint32_t)xt * xScale + (uint32_t)zt * zScale) ^ (uint32_t)level->getSeed();
     random.setSeed((long)(int32_t)seed);
+
+	if (random.nextInt(4) == 0) {
+		LakeFeature feature(Tile::calmWater->id);
+		feature.place(level, &random, xt * 16 + random.nextInt(16) + 8,
+			random.nextInt(128), zt * 16 + random.nextInt(16) + 8);
+	}
+	if (random.nextInt(8) == 0) {
+		const int x = xt * 16 + random.nextInt(16) + 8;
+		const int y = random.nextInt(random.nextInt(120) + 8);
+		const int z = zt * 16 + random.nextInt(16) + 8;
+		if (y < 64 || random.nextInt(10) == 0) {
+			LakeFeature feature(Tile::calmLava->id);
+			feature.place(level, &random, x, y, z);
+		}
+	}
 
     // Preserve the caller's flags, including nested population during feature placement.
     struct GenerationState {

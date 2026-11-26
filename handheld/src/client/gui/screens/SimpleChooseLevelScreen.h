@@ -38,10 +38,16 @@ private:
 	Button* bInfiniteWorld;
 	Button* bSkyWorld;
 	Button* bAlphaWorld;
+	Button* bIndevWorld;
+	Button* bIndevInland;
+	Button* bIndevIsland;
+	Button* bIndevFloating;
+	Button* bIndevFlat;
 
 	bool hasChosen;
 	int chosenGameType; // -1 until chosen
-	void startLevel(int worldType);
+	int indevPage;
+	void startLevel(int worldType, int indevType = 0);
 	void setSeedControlsVisible(bool visible);
 	void updateScrollBounds();
 	void applyScrollOffset();
@@ -61,6 +67,11 @@ private:
 	int baseInfiniteWorldY;
 	int baseSkyWorldY;
 	int baseAlphaWorldY;
+	int baseIndevWorldY;
+	int baseIndevInlandY;
+	int baseIndevIslandY;
+	int baseIndevFloatingY;
+	int baseIndevFlatY;
 	float scrollY;
 	float scrollVelocity;
 	bool scrollDragging;

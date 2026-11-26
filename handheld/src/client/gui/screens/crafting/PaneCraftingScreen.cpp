@@ -1,4 +1,5 @@
 #include "PaneCraftingScreen.h"
+#include "../../../../world/level/storage/AchievementIds.h"
 #include "../touch/TouchStartMenuScreen.h"
 #include "../../Screen.h"
 #include "../../components/NinePatch.h"
@@ -25,6 +26,39 @@ const int   descFrameWidth = 100;
 const int rgbActive = 0xfff0f0f0;
 const int rgbInactive = 0xc0635558;
 const int rgbInactiveShadow = 0xc0aaaaaa;
+
+static bool isBeta08Recipe(Recipe* recipe) {
+	if (!recipe) return false;
+	const ItemInstance result = recipe->getResultItem();
+	const int id = result.id;
+	const int aux = result.getAuxValue();
+	const std::vector<ItemInstance> ingredients = recipe->getItemPack().getItemInstances();
+	for (unsigned int i = 0; i < ingredients.size(); ++i) {
+		if (ingredients[i].id == Tile::hayBlockCompat->id
+		 || ingredients[i].id == Tile::coalBlockCompat->id)
+			return true;
+	}
+
+	if (id == Tile::wood->id && (aux == 1 || aux == 2)) return true;
+	if (id == Tile::stoneSlabHalf->id && aux >= 4 && aux <= 6) return true;
+	if (id == Tile::woodSlabCompat->id && (aux == 1 || aux == 2)) return true;
+	return id == Tile::cobbleWallCompat->id
+		|| id == Tile::hayBlockCompat->id
+		|| id == Tile::coalBlockCompat->id
+		|| id == Tile::stairsSpruceCompat->id
+		|| id == Tile::stairsBirchCompat->id
+		|| id == Tile::railCompat->id
+		|| id == Tile::goldenRailCompat->id
+		|| id == Tile::litPumpkinCompat->id
+		|| id == Tile::ironBarsCompat->id
+		|| id == Tile::carpetCompat->id
+		|| id == Tile::netherReactor->id
+		|| id == Tile::melon->id
+		|| id == Item::seeds_melon->id
+		|| id == Item::cake->id
+		|| id == Item::minecart->id
+		|| id == Item::bucket_empty->id;
+}
 
 class CategoryButton: public ImageButton {
 	typedef ImageButton super;
@@ -67,10 +101,11 @@ PaneCraftingScreen::PaneCraftingScreen(int craftingSize)
 	guiBackground(NULL),
 	guiSlotCategory(NULL),
 	guiSlotCategorySelected(NULL),
-	numCategories(4)
+	numCategories(5)
 {
 	for (int i = 0; i < numCategories; ++i) {
-		categoryBitmasks.push_back(1 << i);
+		// The fifth tab is reserved for the isolated 0.7/0.8 recipe set.
+		categoryBitmasks.push_back(i < 4 ? (1 << i) : 0);
 		categoryIcons.push_back(i);
 	}
 }
@@ -150,7 +185,10 @@ void PaneCraftingScreen::initCategories() {
 
 void PaneCraftingScreen::setupPositions() {
 	// Left  - Categories
-	const int buttonHeight = (height - 16) / (Mth::Max(numCategories, 4));
+	// Keep the original four category tabs at half their former size.
+	const int buttonHeight = Mth::Max(1, numCategories > 1
+		? ((height - 16) / 4) / 2
+		: (height - 16) / 4);
 	for (unsigned c = 0; c < _categoryButtons.size(); ++c) {
 		ImageButton* button = _categoryButtons[c];
 		button->x = (int)BorderPixels;
@@ -158,7 +196,7 @@ void PaneCraftingScreen::setupPositions() {
 		button->width = (int)buttonHeight;
 		button->height = (int)buttonHeight;
 
-		int icon = categoryIcons[c];
+		int icon = c < 4 ? categoryIcons[c] : 0;
 		ImageDef def;
 		def.x = 0;
 		def.width = def.height = (float)buttonHeight;
@@ -206,6 +244,16 @@ void PaneCraftingScreen::render(int xm, int ym, float a) {
 
 	// Buttons (Left side + crafting)
 	super::render(xm, ym, a);
+	// The fifth category uses the crafting table icon for the 0.7/0.8 recipe set.
+	if (_categoryButtons.size() > 4) {
+		ImageButton* button = _categoryButtons[4];
+		ItemInstance icon(Tile::workBench->id, 1, 0);
+		const float iconSize = (float)button->width * 0.72f;
+		const float iconOffset = ((float)button->width - iconSize) * 0.5f;
+		ItemRenderer::renderGuiItem(NULL, minecraft->textures, &icon,
+			(float)button->x + iconOffset, (float)button->y + iconOffset,
+			iconSize, iconSize, false);
+	}
 
 	// Mid
 	r.start();
@@ -230,7 +278,8 @@ void PaneCraftingScreen::render(int xm, int ym, float a) {
 			CItem::ReqItem& req = currentItem->neededItems[i];
 			reqItem = req.item;
 			if (reqItem.getAuxValue() == -1) reqItem.setAuxValue(0);
-			ItemRenderer::renderGuiItem(NULL, minecraft->textures, &reqItem, xx, yy, 16, 16, true);
+			ItemRenderer::renderGuiItem(NULL, minecraft->textures, &reqItem, xx, yy, 16, 16, true,
+				ItemRenderer::PreviewCompatBlockModel);
 		}
 		t.endOverrideAndDraw();
 
@@ -280,6 +329,14 @@ void PaneCraftingScreen::buttonClicked(Button* button) {
 		if (!cat.empty()) {
 			onItemSelected(categoryId, cat[0]);
 			pane->setSelected(0, true);
+		} else if (categoryId == 4) {
+			// Selecting the placeholder must not leave the previous category visible.
+			if (pane) {
+				delete pane;
+				pane = NULL;
+			}
+			currentItem = NULL;
+			currentItemDesc.clear();
 		}
 		currentCategory = categoryId;
 		selectedCategoryButton = (CategoryButton*)button;
@@ -375,6 +432,10 @@ void PaneCraftingScreen::addItem( Recipe* recipe )
 	if (item->id == Item::dye_powder->id)
 		ci->sortText = "ZDye " + ci->text;
 	_items.push_back(ci);
+	if (_categories.size() > 4 && isBeta08Recipe(recipe)) {
+		_categories[4].push_back(ci);
+		return;
+	}
 
 	if (item->category < 0)
 		return;
@@ -394,7 +455,9 @@ void PaneCraftingScreen::onItemSelected(const ItemPane* forPane, int itemIndexIn
 
 void PaneCraftingScreen::onItemSelected(int buttonIndex, CItem* item) {
 	currentItem = item;
-	currentItemDesc = I18n::getDescriptionString(currentItem->item);
+	currentItemDesc = buttonIndex == 4
+		? "Beta: 0.7 & 0.8 recipes. Not guaranteed to be stable."
+		: I18n::getDescriptionString(currentItem->item);
 
 	if (buttonIndex != currentCategory) {
 		// Clear item buttons for this category
@@ -485,12 +548,25 @@ void PaneCraftingScreen::craftSelectedItem()
             if (toRemove.count > 0) {
                 minecraft->player->inventory->removeResource(toRemove);
             }
+			Item* ingredient = req.item.getItem();
+			if (ingredient && ingredient->hasCraftingRemainingItem()) {
+				Item* remaining = ingredient->getCraftingRemainingItem();
+				ItemInstance remainder(remaining->id, req.item.count, 0);
+				if (!minecraft->player->inventory->add(&remainder))
+					minecraft->player->drop(new ItemInstance(remainder), false);
+			}
 		}
 		// ... add the new one! (in this order, to fill empty slots better)
 		// if it doesn't fit, throw it on the ground!
 		if (!minecraft->player->inventory->add(&resultItem)) {
 			minecraft->player->drop(new ItemInstance(resultItem), false);
 		}
+		if (resultItem.id == Tile::workBench->id) minecraft->player->awardAchievement(AchievementIds::Benchmarking);
+		else if (resultItem.id == Item::pickAxe_wood->id) minecraft->player->awardAchievement(AchievementIds::TimeToMine);
+		else if (resultItem.id == Tile::furnace->id) minecraft->player->awardAchievement(AchievementIds::HotTopic);
+		else if (resultItem.id == Item::ironIngot->id) minecraft->player->awardAchievement(AchievementIds::AcquireHardware);
+		else if (resultItem.id == Item::pickAxe_stone->id) minecraft->player->awardAchievement(AchievementIds::GettingAnUpgrade);
+		else if (resultItem.id == Item::bread->id) minecraft->player->awardAchievement(AchievementIds::BakeBread);
 
 		recheckRecipes();
 	}

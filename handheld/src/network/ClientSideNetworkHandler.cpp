@@ -8,6 +8,7 @@
 #include "../world/entity/player/Player.h"
 #include "../world/entity/player/Inventory.h"
 #include "../client/Minecraft.h"
+#include "../client/renderer/Textures.h"
 #include "../client/gamemode/GameMode.h"
 #ifndef STANDALONE_SERVER
 #include "../client/gui/screens/DisconnectionScreen.h"
@@ -18,6 +19,7 @@
 #include "../client/sound/SoundEngine.h"
 #include "../world/entity/MobFactory.h"
 #include "../raknet/RakPeerInterface.h"
+#include "../platform/log.h"
 #include "../world/level/Explosion.h"
 #include "../world/level/tile/entity/FurnaceTileEntity.h"
 #include "../world/inventory/BaseContainerMenu.h"
@@ -31,13 +33,22 @@
 #include "../client/player/RemotePlayer.h"
 #include "../world/level/tile/LevelEvent.h"
 #include "../world/entity/item/FallingTile.h"
+#include <cstring>
 
 static MultiPlayerLevel* mpcast(Level* l) { return (MultiPlayerLevel*) l; }
 
-ClientSideNetworkHandler::ClientSideNetworkHandler(Minecraft* minecraft, IRakNetInstance* raknetInstance)
+ClientSideNetworkHandler::ClientSideNetworkHandler(Minecraft* minecraft,
+IRakNetInstance* raknetInstance, bool forceCompatibleProtocol,
+	const std::string& serverAddress, int serverPort)
 :	minecraft(minecraft),
-	raknetInstance(raknetInstance),
 	level(NULL),
+	raknetInstance(raknetInstance),
+	rakPeer(NULL),
+	serverGuid(),
+	forceCompatibleProtocol(forceCompatibleProtocol),
+	pendingServerAddress(serverAddress),
+	pendingServerPort(serverPort),
+	bufferedBlockUpdates(),
 	requestNextChunkPosition(0),
     requestNextChunkIndex(0)
 {
@@ -85,13 +96,31 @@ void ClientSideNetworkHandler::onConnect(const RakNet::RakNetGUID& hostGuid)
 	serverGuid = hostGuid;
 
 	clearChunksLoaded();
-	LoginPacket packet(minecraft->user->name.c_str(), SharedConstants::NetworkProtocolVersion);
+	const bool useExtendedProtocol = minecraft->isExtendedMultiplayer() &&
+		!forceCompatibleProtocol;
+	const int protocolVersion = useExtendedProtocol
+		? SharedConstants::ExtendedNetworkProtocolVersion
+		: SharedConstants::NetworkProtocolVersion;
+	std::vector<unsigned char> skinPixels;
+	if (useExtendedProtocol && minecraft->textures != NULL) {
+		const TextureId skinId = minecraft->textures->loadTexture("skins/local.png");
+		const TextureData* skin = Textures::isTextureIdValid(skinId)
+			? minecraft->textures->getTemporaryTextureData(skinId) : NULL;
+		if (skin != NULL && skin->w == 64 && skin->h == 64 && skin->data != NULL &&
+			skin->format == TEXF_UNCOMPRESSED_8888 && skin->numBytes >= 64 * 64 * 4)
+			skinPixels.assign(skin->data, skin->data + 64 * 64 * 4);
+	}
+	LoginPacket packet(minecraft->user->name.c_str(), protocolVersion, skinPixels,
+		useExtendedProtocol);
 	raknetInstance->send(packet);
 }
 
 void ClientSideNetworkHandler::onUnableToConnect()
 {
 	LOGI("onUnableToConnect\n");
+#ifndef STANDALONE_SERVER
+	minecraft->setScreen(new DisconnectionScreen("Unable to connect to server."));
+#endif
 }
 
 void ClientSideNetworkHandler::onDisconnect(const RakNet::RakNetGUID& guid)
@@ -109,26 +138,38 @@ void ClientSideNetworkHandler::onDisconnect(const RakNet::RakNetGUID& guid)
 		}
 	}
 #ifndef STANDALONE_SERVER
-	minecraft->gui.addMessage("Disconnected from server");
+	minecraft->gui.displayClientMessage("message.connection.disconnected");
 #endif
 }
 
 void ClientSideNetworkHandler::handle(const RakNet::RakNetGUID& source, LoginStatusPacket* packet) {
 	if (packet->status == LoginStatus::Success) {
 		raknetInstance->setIsLoggedIn(true);
+		if (!pendingServerAddress.empty() && pendingServerPort >= 1 &&
+			pendingServerPort <= 65535) {
+			minecraft->options.lastServerAddress = pendingServerAddress;
+			minecraft->options.lastServerPort = pendingServerPort;
+			minecraft->options.save();
+		}
 		return;
 	}
 
 	if (packet->status == LoginStatus::Failed_ClientOld) {
 		LOGI("Disconnect! Client is outdated!\n");
 #ifndef STANDALONE_SERVER
-		minecraft->setScreen(new DisconnectionScreen("Could not connect: Outdated client!"));
+		minecraft->setScreen(new DisconnectionScreen(
+			!(minecraft->isExtendedMultiplayer() && !forceCompatibleProtocol)
+				? "Could not connect: Server requires Extended multiplayer."
+				: "Could not connect: Outdated client!"));
 #endif
 	}
 	if (packet->status == LoginStatus::Failed_ServerOld) {
 		LOGI("Disconnect! Server is outdated!\n");
 #ifndef STANDALONE_SERVER
-		minecraft->setScreen(new DisconnectionScreen("Could not connect: Outdated server!"));
+		minecraft->setScreen(new DisconnectionScreen(
+			(minecraft->isExtendedMultiplayer() && !forceCompatibleProtocol)
+				? "Could not connect: Server supports only PE-compatible multiplayer."
+				: "Could not connect: Outdated server!"));
 #endif
 	}
 }
@@ -149,11 +190,24 @@ void ClientSideNetworkHandler::handle(const RakNet::RakNetGUID& source, StartGam
 	LevelStorageSource* storageSource = minecraft->getLevelSource();
 	storageSource->deleteLevel(levelId);
 	//level = new Level(storageSource->selectLevel(levelId, true), "temp", packet->levelSeed, SharedConstants::StorageVersion);
+	int worldType = WorldType::Old;
+	int indevType = IndevType::Inland;
+	int levelVersion = SharedConstants::StorageVersion;
+	if (minecraft->isExtendedMultiplayer() && packet->hasExtendedWorldInfo) {
+		if (packet->worldType >= WorldType::Old && packet->worldType <= WorldType::EarlyInfdev)
+			worldType = packet->worldType;
+		if (packet->indevType >= IndevType::Inland && packet->indevType <= IndevType::Flat)
+			indevType = packet->indevType;
+		levelVersion = packet->levelGeneratorVersion;
+	}
 	MultiPlayerLevel* level = new MultiPlayerLevel(
 		storageSource->selectLevel(levelId, true),
 		"temp",
-		LevelSettings(packet->levelSeed, LevelSettings::validateGameType(packet->gameType)),
-		SharedConstants::StorageVersion);
+		// The server sends the resolved world type. Do not reroll Indev's
+		// hidden Infdev variant locally from the same seed.
+		LevelSettings(packet->levelSeed, LevelSettings::validateGameType(packet->gameType),
+			worldType, indevType, false),
+		levelVersion);
 	level->isClientSide = true;
 
 	bool isCreative = (packet->gameType == GameType::Creative);
@@ -172,7 +226,14 @@ void ClientSideNetworkHandler::handle(const RakNet::RakNetGUID& source, MessageP
 {
 	LOGI("MessagePacket\n");
 #ifndef STANDALONE_SERVER
-	minecraft->gui.addMessage(packet->message.C_String());
+	const std::string message = packet->message.C_String();
+	const std::string disconnectSuffix = " disconnected from the game";
+	if (message.size() >= disconnectSuffix.size() &&
+		message.compare(message.size() - disconnectSuffix.size(), disconnectSuffix.size(), disconnectSuffix) == 0) {
+		minecraft->gui.addMessage(message.substr(0, message.size() - disconnectSuffix.size()) + " disconnected from the game");
+	} else {
+		minecraft->gui.addMessage(message);
+	}
 #endif
 }
 
@@ -277,6 +338,20 @@ void ClientSideNetworkHandler::handle(const RakNet::RakNetGUID& source, AddPlaye
 	player->moveTo(packet->x, packet->y, packet->z, packet->yRot, packet->xRot);
 	player->name = packet->name.C_String();
 	player->owner = packet->owner;
+	if (minecraft->isExtendedMultiplayer() && packet->hasExtendedSkin &&
+		packet->skinPixels.size() == 64 * 64 * 4 && minecraft->textures != NULL) {
+		player->multiplayerSkinPixels = packet->skinPixels;
+		const std::string textureName = "skins/network_" + std::to_string(packet->entityId) + ".png";
+		TextureData skinTexture;
+		skinTexture.w = 64;
+		skinTexture.h = 64;
+		skinTexture.numBytes = (int)player->multiplayerSkinPixels.size();
+		skinTexture.transparent = true;
+		skinTexture.data = new unsigned char[skinTexture.numBytes];
+		std::memcpy(skinTexture.data, &player->multiplayerSkinPixels[0], skinTexture.numBytes);
+		minecraft->textures->assignTexture(textureName, skinTexture);
+		player->setTextureName(textureName);
+	}
 	player->getEntityData()->assignValues(&packet->unpack);
     int slot = Inventory::MAX_SELECTION_SIZE;
     if (packet->carriedItemId == 0) {
@@ -288,10 +363,8 @@ void ClientSideNetworkHandler::handle(const RakNet::RakNetGUID& source, AddPlaye
     player->inventory->moveToSelectedSlot(slot, true);
 	//player->resetPos();
 
-	std::string message = packet->name.C_String();
-	message += " joined the game";
 #ifndef STANDALONE_SERVER
-	minecraft->gui.addMessage(message);
+	minecraft->gui.addMessage(std::string(packet->name.C_String()) + " joined the game");
 #endif
 }
 
@@ -382,6 +455,8 @@ void ClientSideNetworkHandler::handle(const RakNet::RakNetGUID& source, MovePlay
 	if (entity)
 	{
 		entity->lerpTo(packet->x, packet->y, packet->z, packet->yRot, packet->xRot, 3);
+		if (minecraft->isExtendedMultiplayer() && packet->hasExtendedState && entity->isPlayer())
+			((Player*)entity)->setSneaking(packet->sneaking);
 	}
 }
 
@@ -832,6 +907,10 @@ void ClientSideNetworkHandler::handle(const RakNet::RakNetGUID& source, Containe
 	if (packet->type == ContainerType::CONTAINER) {
 		ChestTileEntity* te = new ChestTileEntity();
 		te->clientSideOnly = true;
+		#if defined(_DEBUG)
+		LOGI("[CONTAINER_OPEN] side=client direction=receive id=%d chest=%p\n",
+			packet->containerId, (void*)te);
+		#endif
 		minecraft->player->openContainer(te);
 		if (minecraft->player->containerMenu)
 			minecraft->player->containerMenu->containerId = packet->containerId;
@@ -849,6 +928,17 @@ void ClientSideNetworkHandler::handle(const RakNet::RakNetGUID& source, Containe
 	if (!minecraft || !minecraft->player)
 		return;
 
+	#if defined(_DEBUG)
+	LOGI("[CONTAINER_PACKET] side=client direction=receive type=content container=%d items=%u\n",
+		packet->containerId, static_cast<unsigned int>(packet->items.size()));
+	for (unsigned int i = 0; i < packet->items.size(); ++i) {
+		const ItemInstance& item = packet->items[i];
+		if (!item.isNull())
+			LOGI("[CONTAINER_PACKET] side=client direction=receive type=content container=%d slot=%u item=%d aux=%d count=%d\n",
+				packet->containerId, i, item.id, item.getAuxValue(), item.count);
+	}
+	#endif
+
     if (packet->containerId == 0) {
         for (unsigned int i = 0; i < packet->items.size(); ++i) {
             minecraft->player->inventory->setItem(Inventory::MAX_SELECTION_SIZE + i, &packet->items[i]);
@@ -863,6 +953,12 @@ void ClientSideNetworkHandler::handle(const RakNet::RakNetGUID& source, Containe
 void ClientSideNetworkHandler::handle(const RakNet::RakNetGUID& source, ContainerSetSlotPacket* packet)
 {
 	//LOGI("ContainerSetSlot\n");
+
+	#if defined(_DEBUG)
+	LOGI("[CONTAINER_PACKET] side=client direction=receive type=slot container=%d slot=%d item=%d aux=%d count=%d\n",
+		packet->containerId, packet->slot, packet->item.id,
+		packet->item.getAuxValue(), packet->item.count);
+	#endif
 
 	if (!minecraft->player
 	  || !minecraft->player->containerMenu
@@ -885,7 +981,7 @@ void ClientSideNetworkHandler::handle(const RakNet::RakNetGUID& source, Containe
 void ClientSideNetworkHandler::handle( const RakNet::RakNetGUID& source, ChatPacket* packet )
 {
 #ifndef STANDALONE_SERVER
-	minecraft->gui.displayClientMessage(packet->message);
+	minecraft->gui.addMessage(packet->message);
 #endif
 }
 

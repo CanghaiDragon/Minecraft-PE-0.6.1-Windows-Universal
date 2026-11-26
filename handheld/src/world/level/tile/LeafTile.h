@@ -54,6 +54,8 @@ public:
 		const bool useAlphaLeafMaterial =
 			(Tile::useAlphaTextures()
 				|| level->getBiome(x, z) == Biome::alpha
+				|| level->getBiome(x, z) == Biome::indev
+				|| level->getBiome(x, z) == Biome::earlyInfdev
 				|| level->getBiome(x, z) == Biome::winter)
 			&& (!Tile::useBetaVisuals() || allowSame);
 		if (useAlphaLeafMaterial)
@@ -201,10 +203,14 @@ public:
 	}
 
     bool isSolidRender() {
+		// Java Beta's fast leaf pass uses opaque foliage even if a previous
+		// renderer state left allowSame set for fancy graphics.
+		if (Tile::useBetaVisuals()) return !Tile::useBetaFancyGraphics();
         return !allowSame;
     }
 
 	int getTexture(int face, int data) {
+		if ((data & LEAF_TYPE_MASK) == 3) return 323;
 		if (Tile::useAlphaTextures()
 			&& (!Tile::useBetaVisuals() || allowSame))
 			return Tile::ALPHA_LEAVES_TEXTURE;

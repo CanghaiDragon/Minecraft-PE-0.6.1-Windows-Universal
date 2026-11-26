@@ -1,4 +1,7 @@
 #include "Minecraft.h"
+#include "../locale/I18n.h"
+#include <ctime>
+#include <cstdio>
 #include "../platform/ExitTrace.h"
 #ifndef STANDALONE_SERVER
 #include "gui/screens/DisconnectionScreen.h"
@@ -24,6 +27,8 @@ extern void setWin32GuiInputEnabled(bool enabled);
 #include "../world/entity/player/Inventory.h"
 #include "../world/level/chunk/ChunkCache.h"
 #include "../world/level/tile/Tile.h"
+#include "../world/level/tile/entity/ChestTileEntity.h"
+#include "../world/level/material/Material.h"
 #include "../world/level/storage/LevelStorageSource.h"
 #include "../world/level/storage/LevelStorage.h"
 #include "../world/level/storage/ExternalFileLevelStorage.h"
@@ -57,6 +62,7 @@ extern void setWin32GuiInputEnabled(bool enabled);
 #include "../platform/input/TouchTrace.h"
 
 #include "../world/Facing.h"
+#include <cstdlib>
 
 #include "../network/packet/PlaceBlockPacket.h"
 
@@ -391,6 +397,9 @@ Minecraft::Minecraft()
 	_legacyConversionProgress(0),
 	_finiteWorldUpgrade(false),
 	_optionsResetRequested(false),
+	_debugScreenshotRequested(false),
+	_debugScreenshotKeyHeld(false),
+	_extendedMultiplayer(false),
 	_pendingLeaveGame(false),
 	_pendingLeaveGameRename(false),
 	_processingDeferredLeaveGame(false),
@@ -826,6 +835,72 @@ void Minecraft::prepareLevel(const std::string& title) {
 		level->setInitialSpawn(); // @note: should obviously be called from Level itself
 		if (level->getLevelData()->getWorldType() == WorldType::Sky
 			&& level->getSharedSpawnPos().y < 0) return;
+		// These early world generators may not provide all tree saplings. Put
+		// the matching supply chest in fresh survival worlds before the first
+		// save, using the Indev starting house when available.
+		const int worldType = level->getLevelData()->getWorldType();
+		if (level->getLevelData()->getGameType() == GameType::Survival &&
+			Tile::chest != NULL && Tile::sapling != NULL &&
+			(worldType == WorldType::Sky || worldType == WorldType::Alpha ||
+			 worldType == WorldType::Indev || worldType == WorldType::EarlyInfdev)) {
+			const int spawnX = level->getLevelData()->getXSpawn();
+			const int spawnY = level->getLevelData()->getYSpawn();
+			const int spawnZ = level->getLevelData()->getZSpawn();
+			const bool includeOakSaplings = worldType == WorldType::EarlyInfdev;
+			bool chestPlaced = false;
+			auto placeSupplyChest = [&](int x, int z, int supportY, int chestY, int facing) -> bool {
+				if (supportY < 0 || supportY >= Level::DEPTH - 1 ||
+					chestY <= 0 || chestY >= Level::DEPTH)
+					return false;
+				const int supportTile = level->getTile(x, supportY, z);
+				if (supportTile <= 0 || supportTile >= Tile::NUM_BLOCK_TYPES ||
+					!Tile::tiles[supportTile] || !Tile::solid[supportTile])
+					return false;
+				const Material* target = level->getMaterial(x, chestY, z);
+				if (target != Material::air && target != Material::plant &&
+					target != Material::replaceable_plant)
+					return false;
+				if (!level->setTile(x, chestY, z, Tile::chest->id)) return false;
+				ChestTileEntity* chest = dynamic_cast<ChestTileEntity*>(
+					level->getTileEntity(x, chestY, z));
+				if (chest == NULL) {
+					level->setTile(x, chestY, z, 0);
+					return false;
+				}
+				level->setData(x, chestY, z, facing);
+				ItemInstance birchSaplings(Tile::sapling, 64, 2);
+				ItemInstance spruceSaplings(Tile::sapling, 64, 1);
+				chest->setItem(0, &birchSaplings);
+				chest->setItem(1, &spruceSaplings);
+				if (includeOakSaplings) {
+					ItemInstance oakSaplings(Tile::sapling, 64, 0);
+					chest->setItem(2, &oakSaplings);
+				}
+				return true;
+			};
+			if (worldType == WorldType::Indev) {
+				// The starting house has a clear interior corner at this location.
+				chestPlaced = placeSupplyChest(spawnX - 2, spawnZ - 2,
+					spawnY, spawnY + 1, Facing::EAST);
+			}
+			for (int radius = 1; radius <= 8 && !chestPlaced; ++radius) {
+				for (int dx = -radius; dx <= radius && !chestPlaced; ++dx) {
+					for (int dz = -radius; dz <= radius && !chestPlaced; ++dz) {
+						if (std::abs(dx) != radius && std::abs(dz) != radius) continue;
+						const int x = spawnX + dx;
+						const int z = spawnZ + dz;
+						const int supportY = level->getTopTileY(x, z);
+						const int chestY = supportY + 1;
+						if (supportY < 0 || std::abs(supportY - spawnY) > 3)
+							continue;
+						const int facing = std::abs(dz) >= std::abs(dx)
+							? (dz < 0 ? Facing::SOUTH : Facing::NORTH)
+							: (dx < 0 ? Facing::EAST : Facing::WEST);
+						chestPlaced = placeSupplyChest(x, z, supportY, chestY, facing);
+					}
+				}
+			}
+		}
 		level->saveLevelData();
 		level->getChunkSource()->saveAll(false);
 		level->saveGame();
@@ -937,6 +1012,22 @@ void Minecraft::update() {
 		soundEngine->update(player, timer.a);
 		TIMER_POP_PUSH("render");
 		gameRenderer->render(timer.a);
+		if (_debugScreenshotRequested) {
+			_debugScreenshotRequested = false;
+			char filename[64];
+			const time_t now = time(NULL);
+		tm localTime = {};
+#if defined(_WIN32)
+		const bool haveLocalTime = localtime_s(&localTime, &now) == 0;
+#else
+		const bool haveLocalTime = localtime_r(&now, &localTime) != NULL;
+#endif
+		if (!haveLocalTime ||
+			strftime(filename, sizeof(filename), "Screenshot_%Y-%m-%d_%H.%M.%S.png", &localTime) == 0)
+			sprintf(filename, "Screenshot_%lld.png", static_cast<long long>(now));
+			platform()->saveScreenshot(filename, width, height);
+			gui.addMessage("Screenshot saved to Screenshots/");
+		}
 		TIMER_POP();
 	#else
 	CThread::sleep(1);
@@ -1135,7 +1226,10 @@ void Minecraft::tickInput() {
 			Inventory* v = player->inventory;
 			int numSlots = gui.getNumSlots() - 1;
 			int slot = (v->selected - e.dy + numSlots) % numSlots;
-			v->selectSlot(slot);
+			if (slot != v->selected) {
+				v->selectSlot(slot);
+				gui.showSelectedItemName();
+			}
 		}
 		/*
 		if (mouseDiggable && options.useMouseForDigging) {
@@ -1155,6 +1249,18 @@ void Minecraft::tickInput() {
 	while (Keyboard::next()) {
 		int key = Keyboard::getEventKey();
 		bool isPressed = (Keyboard::getEventKeyState() == KeyboardAction::KEYDOWN);
+		if (key == options.keyScreenshot.key) {
+			if (!isPressed) _debugScreenshotKeyHeld = false;
+			else if (!_debugScreenshotKeyHeld) {
+				_debugScreenshotKeyHeld = true;
+				if (!screen && options.debugScreenEnabled && level && player)
+					_debugScreenshotRequested = true;
+			}
+		}
+		if (isPressed && !screen && options.debugScreenEnabled && key == options.keyChat.key) {
+			screenChooser.setScreen(SCREEN_CHAT);
+			continue;
+		}
 		// In Touch mode keyboard input is reserved for text fields in Screens
 		// (which return above).  It must not also move or act in the world.
 		if (useTouchscreen())
@@ -1169,8 +1275,11 @@ void Minecraft::tickInput() {
 					int digit = key - '0';
 					int slot = digit - 1;
 
-					if (slot >= 0 && slot < gui.getNumSlots()-1)
+					if (slot >= 0 && slot < gui.getNumSlots()-1 &&
+						player->inventory->selected != slot) {
 						player->inventory->selectSlot(slot);
+						gui.showSelectedItemName();
+					}
 
 					#if defined(WIN32)
 						if (digit >= 1 && GetAsyncKeyState(VK_CONTROL) < 0) {
@@ -1780,6 +1889,7 @@ void Minecraft::setSize(int w, int h) {
 
 void Minecraft::reloadOptions() {
 	options.update();
+	I18n::loadLanguage(platform(), options.languageCode);
 	options.save();
 	bool wasTouchscreen = options.useTouchScreen;
 	options.useTouchScreen = useTouchscreen();
@@ -1874,6 +1984,22 @@ bool Minecraft::joinMultiplayer( const PingedCompatibleServer& server )
 	return false;
 }
 
+bool Minecraft::joinMultiplayer(const std::string& host, int port,
+	bool forceCompatibleProtocol)
+{
+	if (host.empty() || port < 1 || port > 65535 || raknetInstance == NULL)
+		return false;
+	cancelLocateMultiplayer();
+	netCallback = new ClientSideNetworkHandler(this, raknetInstance,
+		forceCompatibleProtocol, host, port);
+	if (!raknetInstance->connect(host.c_str(), port)) {
+		delete netCallback;
+		netCallback = NULL;
+		return false;
+	}
+	return true;
+}
+
 void Minecraft::hostMultiplayer(int port) {
     // Tear down last instance
     raknetInstance->disconnect();
@@ -1943,6 +2069,18 @@ void Minecraft::_levelGenerated()
 
 	gameMode->adjustPlayer(player);
 	gui.onLevelGenerated();
+	if (level->getLevelData()->takeAlphaWinterDiscoveryMessage()) {
+		std::string goldColor(1, static_cast<char>(0xA7));
+		goldColor += "6";
+		gui.addMessage(goldColor + I18n::get("message.discovery.winter"));
+		level->saveLevelData();
+	}
+	if (level->getLevelData()->takeInfdevDiscoveryMessage()) {
+		std::string goldColor(1, static_cast<char>(0xA7));
+		goldColor += "6";
+		gui.addMessage(goldColor + I18n::get("message.discovery.infdev"));
+		level->saveLevelData();
+	}
 #endif
 
 	level->validateSpawn();

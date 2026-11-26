@@ -1,4 +1,5 @@
 #include "NetherReactor.h"
+#include "../storage/AchievementIds.h"
 #include "../../entity/player/Player.h"
 #include "../Level.h"
 #include "entity/NetherReactorTileEntity.h"
@@ -26,6 +27,7 @@ bool NetherReactor::use( Level* level, int x, int y, int z, Player* player ) {
 	NetherReactorTileEntity* reactor = static_cast<NetherReactorTileEntity*>(level->getTileEntity(x, y, z));
 	if (reactor != NULL) {
 		reactor->lightItUp(x, y, z);
+		player->awardAchievement(AchievementIds::TheEnd);
 	}
 	return true;
 }

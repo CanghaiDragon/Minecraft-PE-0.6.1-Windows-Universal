@@ -5,6 +5,7 @@
 #include "../Font.h"
 #include "../components/Button.h"
 #include "../../Minecraft.h"
+#include "../../../locale/I18n.h"
 #include <string>
 
 class DisconnectionScreen: public Screen
@@ -22,9 +23,9 @@ public:
 
 	void init() {
 		if (!minecraft->options.javaUi)
-			_back = new Touch::TButton(1, "Ok");
+			_back = new Touch::TButton(1, I18n::get("gui.done"));
 		else
-			_back = new Button(1, "Ok");
+			_back = new Button(1, I18n::get("gui.done"));
 
 		buttons.push_back(_back);
 		tabButtons.push_back(_back);

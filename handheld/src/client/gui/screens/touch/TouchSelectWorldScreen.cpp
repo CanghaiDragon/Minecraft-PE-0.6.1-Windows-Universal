@@ -12,6 +12,7 @@
 #include "../../../../util/Mth.h"
 #include "../../../../platform/input/Mouse.h"
 #include "../../../../Performance.h"
+#include "../../../../locale/I18n.h"
 
 #include <algorithm>
 #include <set>
@@ -23,11 +24,9 @@ namespace Touch {
 namespace {
 const char* kUwpRepositoryUrl =
 	"https://github.com/CanghaiDragon/Minecraft-PE-0.6.1-UWP";
-const char* kUwpRepositoryLabel = "UWP version: Visit GitHub Repository";
-const char* kPe09ConversionNotice =
-	"Conversion to original PE 0.9+ is not available.";
-const char* kUseUwpConversionNotice =
-	"Please use the UWP version for conversion.";
+const char* kUwpRepositoryLabel = "selectWorld.uwpRepository";
+const char* kPe09ConversionNotice = "selectWorld.conversionUnavailable";
+const char* kUseUwpConversionNotice = "selectWorld.useUwpConversion";
 }
 
 //
@@ -118,7 +117,7 @@ void TouchWorldSelectionList::renderItem( int i, int x, int y, int h, Tesselator
 		t.draw();
 	} else {
 		// Draw the "Create new world" icon
-		drawCenteredString(minecraft->font, "Create new", centerx, TY +  12, textColor);
+		drawCenteredString(minecraft->font, I18n::get("selectWorld.create"), centerx, TY +  12, textColor);
 
 		minecraft->textures->loadAndBindTexture("gui/touchgui.png");
 
@@ -188,7 +187,8 @@ void TouchWorldSelectionList::commit() {
 		lines.push_back(levels[i].name);
 		lines.push_back(minecraft->platform()->getDateString(levels[i].lastPlayed));
 		lines.push_back(levels[i].id);
-		lines.push_back(LevelSettings::gameTypeToString(level.gameType));
+		lines.push_back(I18n::get(level.gameType == GameType::Survival ?
+			"selectWorld.gameMode.survival" : "selectWorld.gameMode.creative"));
 		_descriptions.push_back(lines);
 
 		selectedItem = 0;
@@ -289,10 +289,10 @@ void TouchWorldSelectionList::tweenInited() {
 // Select World Screen
 //
 SelectWorldScreen::SelectWorldScreen()
-:	bEdit   (1, "Edit"),
-	bCreate (2, "Create new"),
-	bBack   (3, "Back"),
-	bHeader (0, "Select world"),
+:	bEdit   (1, I18n::get("gui.edit")),
+	bCreate (2, I18n::get("selectWorld.create")),
+	bBack   (3, I18n::get("gui.back")),
+	bHeader (0, I18n::get("selectWorld.title")),
 	bWorldView(4, ""),
 	worldsList(NULL),
 	_hasStartedLevel(false),
@@ -595,9 +595,9 @@ void SelectWorldScreen::keyPressed( int eventKey )
 // Delete World Screen
 //
 TouchDeleteWorldScreen::TouchDeleteWorldScreen(const LevelSummary& level)
-:	ConfirmScreen(NULL, "Are you sure you want to delete this world?",
-						"'" + level.name + "' will be lost forever!",
-						"Delete", "Cancel", 0),
+:	ConfirmScreen(NULL, I18n::get("selectWorld.deleteQuestion"),
+						"'" + level.name + "' " + I18n::get("selectWorld.deleteWarning"),
+						I18n::get("selectWorld.deleteButton"), I18n::get("gui.cancel"), 0),
 	_level(level)
 {
 	tabButtonIndex = 1;
@@ -614,13 +614,13 @@ void TouchDeleteWorldScreen::postResult( bool isOk )
 
 TouchEditWorldScreen::TouchEditWorldScreen(const LevelSummary& level)
 :   _level(level),
-	levelNameBox(new TextBox(4, "World name")),
-	bApply(new TButton(5, "Apply")),
-	bDelete(1, "Delete"),
-	bConvert(2, "Convert"),
-	bUpgrade(6, "Upgrade"),
-	bBack(3, "Back"),
-	bHeader(0, "Edit world"),
+	levelNameBox(new TextBox(4, I18n::get("selectWorld.enterName"))),
+	bApply(new TButton(5, I18n::get("gui.done"))),
+	bDelete(1, I18n::get("selectWorld.deleteButton")),
+	bConvert(2, I18n::get("selectWorld.convert")),
+	bUpgrade(6, I18n::get("selectWorld.upgrade")),
+	bBack(3, I18n::get("gui.back")),
+	bHeader(0, I18n::get("selectWorld.editTitle")),
 	_convertible(false),
 	_finiteUpgradeable(false)
 {
@@ -729,11 +729,11 @@ void TouchEditWorldScreen::render(int xm, int ym, float a)
 	renderBackground();
 	const int linkY = height - Font::DefaultLineHeight - 4;
 	const int useUwpY = linkY - Font::DefaultLineHeight - 2;
-	drawCenteredString(font, kPe09ConversionNotice, width / 2,
+	drawCenteredString(font, I18n::get(kPe09ConversionNotice), width / 2,
 		useUwpY - Font::DefaultLineHeight - 2, 0xffaaaaaa);
-	drawCenteredString(font, kUseUwpConversionNotice, width / 2, useUwpY,
+	drawCenteredString(font, I18n::get(kUseUwpConversionNotice), width / 2, useUwpY,
 		0xffaaaaaa);
-	drawCenteredString(font, kUwpRepositoryLabel, width / 2, linkY,
+	drawCenteredString(font, I18n::get(kUwpRepositoryLabel), width / 2, linkY,
 		0xffcccccc);
 	super::render(xm, ym, a);
 }
@@ -762,7 +762,8 @@ void TouchEditWorldScreen::buttonClicked(Button* button)
 void TouchEditWorldScreen::mouseClicked(int x, int y, int buttonNum)
 {
 	const int linkY = height - Font::DefaultLineHeight - 4;
-	const int linkWidth = font->width(kUwpRepositoryLabel);
+	const std::string linkLabel = I18n::get(kUwpRepositoryLabel);
+	const int linkWidth = font->width(linkLabel);
 	if (buttonNum == MouseAction::ACTION_LEFT &&
 		x >= (width - linkWidth) / 2 && x < (width + linkWidth) / 2 &&
 		y >= linkY && y < linkY + Font::DefaultLineHeight) {

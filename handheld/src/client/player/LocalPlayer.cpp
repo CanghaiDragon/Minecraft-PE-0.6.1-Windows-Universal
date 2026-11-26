@@ -6,6 +6,9 @@
 #include "../../world/inventory/BaseContainerMenu.h"
 #include "../../world/item/BowItem.h"
 #include "../../world/level/Level.h"
+#include "../../world/level/storage/LevelStorage.h"
+#include "../../world/level/storage/AchievementIds.h"
+#include "../../world/entity/item/ItemEntity.h"
 #include "../../world/level/tile/Tile.h"
 #include "../../world/level/tile/entity/TileEntity.h"
 #include "../../world/level/material/Material.h"
@@ -18,6 +21,7 @@
 #include "../../network/packet/SendInventoryPacket.h"
 #include "../../network/packet/EntityEventPacket.h"
 #include "../../network/packet/PlayerActionPacket.h"
+#include "../../locale/I18n.h"
 #ifndef STANDALONE_SERVER
 #include "../gui/Screen.h"
 #include "../gui/screens/FurnaceScreen.h"
@@ -71,6 +75,7 @@ LocalPlayer::LocalPlayer(Minecraft* minecraft, Level* level, User* user, int dim
 	input(NULL),
 	sentInventoryItemId(-1),
 	sentInventoryItemData(-1),
+	sentSneaking(false),
 	autoJumpEnabled(true),
 	armorTypeHash(0),
 	sprinting(false),
@@ -151,15 +156,20 @@ void LocalPlayer::tick() {
 	}
 	if (minecraft->isOnline())
 	{
-		if (std::abs(x - sentX) > .1f || std::abs(y - sentY) > .01f || std::abs(z - sentZ) > .1f || std::abs(sentRotX - xRot) > 1 || std::abs(sentRotY - yRot) > 1)
+		const bool extendedMultiplayer = minecraft->isExtendedMultiplayer();
+		const bool currentSneaking = isSneaking();
+		const bool sneakStateChanged = extendedMultiplayer && currentSneaking != sentSneaking;
+		if (std::abs(x - sentX) > .1f || std::abs(y - sentY) > .01f || std::abs(z - sentZ) > .1f || std::abs(sentRotX - xRot) > 1 || std::abs(sentRotY - yRot) > 1 || sneakStateChanged)
 		{
-			MovePlayerPacket packet(entityId, x, y - heightOffset, z, xRot, yRot);
+			MovePlayerPacket packet(entityId, x, y - heightOffset, z, xRot, yRot,
+				currentSneaking, extendedMultiplayer);
 			minecraft->raknetInstance->send(packet);
 			sentX = x;
 			sentY = y;
 			sentZ = z;
 			sentRotX = xRot;
 			sentRotY = yRot;
+			sentSneaking = currentSneaking;
 		}
 
 		ItemInstance* item = inventory->getSelected();
@@ -210,6 +220,16 @@ void LocalPlayer::aiStep() {
     bool screenCovering = minecraft->screen && !minecraft->screen->passEvents;
 	if (!screenCovering)
 		input->tick(this);
+	if (ridingAt) {
+		if (ridingAt->removed || input->sneaking) {
+			ride(NULL);
+		} else {
+			ridingAt->positionRider(this);
+			ridingAt->setRidingInput(input->xa, input->ya);
+			jumping = false;
+			return;
+		}
+	}
 
 	// Sprint is a creative-mode convenience only.  Both keyboard W and the
 	// touch D-Pad's forward key feed positive input->ya, so their rising edge
@@ -344,9 +364,47 @@ void LocalPlayer::updateAi() {
 
 void LocalPlayer::take( Entity* e, int orgCount )
 {
+	if (e != NULL && e->isItemEntity() && ((ItemEntity*)e)->item.id == Tile::workBench->id)
+		awardAchievement(AchievementIds::Benchmarking);
 #ifndef STANDALONE_SERVER
 	if (e->isItemEntity())
 		minecraft->particleEngine->add(new TakeAnimationParticle(minecraft->level, (ItemEntity*)e, this, -0.5f));
+#endif
+}
+
+void LocalPlayer::recordOverkillMob(int mobType)
+{
+	if (minecraft == NULL || level == NULL || minecraft->isCreativeMode() ||
+		!minecraft->options.achievementsEnabled || level->getLevelStorage() == NULL) return;
+	if (level->getLevelStorage()->markOverkillMob(mobType)) awardAchievement(AchievementIds::Overkill);
+}
+
+void LocalPlayer::awardAchievement(int achievementId)
+{
+	if (minecraft == NULL || level == NULL || minecraft->isCreativeMode() ||
+		!minecraft->options.achievementsEnabled || level->getLevelStorage() == NULL) return;
+	LevelStorage* storage = level->getLevelStorage();
+	if (!storage->unlockAchievement(achievementId)) return;
+#ifndef STANDALONE_SERVER
+	static const char* titleKeys[AchievementIds::Count] = {
+		"achievement.pe.0.title", "achievement.pe.1.title", "achievement.pe.2.title",
+		"achievement.pe.3.title", "achievement.pe.4.title", "achievement.pe.5.title",
+		"achievement.pe.6.title", "achievement.pe.7.title", "achievement.pe.8.title",
+		"achievement.pe.9.title", "achievement.pe.10.title", "achievement.pe.11.title",
+		"achievement.pe.12.title", "achievement.pe.13.title", "achievement.pe.14.title"
+	};
+	if (achievementId < 0 || achievementId >= AchievementIds::Count) return;
+	const std::string name = I18n::get(titleKeys[achievementId]);
+	const bool rare = achievementId == AchievementIds::TheEnd || achievementId == AchievementIds::FullOfDiamond || achievementId == AchievementIds::WarPig;
+	std::string color(1, static_cast<char>(0xA7)); color += rare ? "5" : "a";
+	std::string toast = I18n::get("achievement.get");
+	const std::string token = "%s";
+	const std::string::size_type tokenPos = toast.find(token);
+	if (tokenPos != std::string::npos) toast.replace(tokenPos, token.size(), color + name);
+	minecraft->gui.addMessage(toast);
+	bool allUnlocked = true;
+	for (int i = 0; i < AchievementIds::Count; ++i) if (!storage->hasAchievement(i)) { allUnlocked = false; break; }
+	if (allUnlocked) { std::string gold(1, static_cast<char>(0xA7)); gold += "6"; minecraft->gui.addMessage(gold + I18n::get("achievement.allComplete")); }
 #endif
 }
 
@@ -562,6 +620,7 @@ void LocalPlayer::displayClientMessage( const std::string& messageId ) {
 
 int LocalPlayer::startSleepInBed( int x, int y, int z ) {
 	int startSleepInBedReturnValue = super::startSleepInBed(x, y, z);
+	if (startSleepInBedReturnValue == BedSleepingResult::OK) awardAchievement(AchievementIds::SweetDream);
 #ifndef STANDALONE_SERVER
 	if(startSleepInBedReturnValue == BedSleepingResult::OK)
 		minecraft->setScreen(new InBedScreen());

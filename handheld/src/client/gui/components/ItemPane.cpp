@@ -79,30 +79,20 @@ void ItemPane::renderBatch( std::vector<GridItem>& items, float alpha )
 
 		ItemRenderer::renderGuiItem(NULL, textures, &citem->item,
 			Gui::floorAlignToScreenPixel(item.xf + itemBbox.w - 16),
-			Gui::floorAlignToScreenPixel(2 + item.yf), 16, 16, false);
+			Gui::floorAlignToScreenPixel(2 + item.yf), 16, 16, false, ItemRenderer::PreviewCompatBlockModel);
 	}
 	t.endOverrideAndDraw();
 
-	t.beginOverride();
 	for (unsigned int i = 0; i < items.size(); ++i) {
 		GridItem& item = items[i];
 		if (item.id < 0 || item.id >= (int)cat.size() || cat[item.id] == NULL)
 			continue;
 		CItem* citem = cat[item.id];
-
-		char buf[64] = {0};
-		int c = Gui::itemCountItoa(buf, citem->inventoryCount);
-
 		float xf = item.xf - 1;
 		if (citem->canCraft()) {
 			f->drawShadow(citem->text,
 				Gui::floorAlignToScreenPixel(xf + 2),
 				Gui::floorAlignToScreenPixel(item.yf + 6), rgbActive);
-			t.scale2d(0.6667f, 0.6667f);
-			f->drawShadow(buf,
-				Gui::floorAlignToScreenPixel(1.5f * (xf + itemBbox.w - c*4)),
-				Gui::floorAlignToScreenPixel(1.5f * (item.yf + itemBbox.h - 8)), rgbActive);
-			t.resetScale();
 		} else {
 			f->draw(citem->text,
 				Gui::floorAlignToScreenPixel(xf + 3),
@@ -110,6 +100,27 @@ void ItemPane::renderBatch( std::vector<GridItem>& items, float alpha )
 			f->draw(citem->text,
 				Gui::floorAlignToScreenPixel(xf + 2),
 				Gui::floorAlignToScreenPixel(item.yf + 6), rgbInactive);
+		}
+	}
+
+	// Keep count text in its own font-atlas batch. Item labels may switch among
+	// many Unifont page textures, which cannot share the outer override batch.
+	t.beginOverride();
+	for (unsigned int i = 0; i < items.size(); ++i) {
+		GridItem& item = items[i];
+		if (item.id < 0 || item.id >= (int)cat.size() || cat[item.id] == NULL)
+			continue;
+		CItem* citem = cat[item.id];
+		char buf[64] = {0};
+		int c = Gui::itemCountItoa(buf, citem->inventoryCount);
+		float xf = item.xf - 1;
+		if (citem->canCraft()) {
+			t.scale2d(0.6667f, 0.6667f);
+			f->drawShadow(buf,
+				Gui::floorAlignToScreenPixel(1.5f * (xf + itemBbox.w - c*4)),
+				Gui::floorAlignToScreenPixel(1.5f * (item.yf + itemBbox.h - 8)), rgbActive);
+			t.resetScale();
+		} else {
 			t.scale2d(0.6667f, 0.6667f);
 			f->draw(buf,
 				Gui::floorAlignToScreenPixel(1.5f * (xf + itemBbox.w - c*4)),

@@ -10,6 +10,7 @@
 #include "../../../platform/input/Mouse.h"
 #include "../../../Performance.h"
 #include "../../../world/level/LevelSettings.h"
+#include "../../../locale/I18n.h"
 
 #include <algorithm>
 #include <set>
@@ -24,11 +25,9 @@ static float Max(float a, float b) {
 namespace {
 const char* kUwpRepositoryUrl =
 	"https://github.com/CanghaiDragon/Minecraft-PE-0.6.1-UWP";
-const char* kUwpRepositoryLabel = "UWP version: Visit GitHub Repository";
-const char* kPe09ConversionNotice =
-	"Conversion to original PE 0.9+ is not available.";
-const char* kUseUwpConversionNotice =
-	"Please use the UWP version for conversion.";
+const char* kUwpRepositoryLabel = "selectWorld.uwpRepository";
+const char* kPe09ConversionNotice = "selectWorld.conversionUnavailable";
+const char* kUseUwpConversionNotice = "selectWorld.useUwpConversion";
 }
 
 //
@@ -137,7 +136,8 @@ void WorldSelectionList::commit() {
 		lines.push_back(level.name);
 		lines.push_back(minecraft->platform()->getDateString(level.lastPlayed));
 		lines.push_back(level.id);
-		lines.push_back(LevelSettings::gameTypeToString(level.gameType));
+		lines.push_back(I18n::get(level.gameType == GameType::Survival ?
+			"selectWorld.gameMode.survival" : "selectWorld.gameMode.creative"));
 		_descriptions.push_back(lines);
 
 		selectedItem = 0;
@@ -237,9 +237,9 @@ void WorldSelectionList::tweenInited() {
 // Select World Screen
 //
 SelectWorldScreen::SelectWorldScreen()
-:	bEdit   (1, "Edit"),
-	bCreate (2, "Create new"),
-	bBack   (3, "Back"),
+:	bEdit   (1, I18n::get("gui.edit")),
+	bCreate (2, I18n::get("selectWorld.create")),
+	bBack   (3, I18n::get("gui.back")),
 	bWorldView(4, ""),
 	worldsList(NULL),
 	_state(_STATE_DEFAULT),
@@ -480,7 +480,7 @@ void SelectWorldScreen::render( int xm, int ym, float a )
 	//Performance::watches.get("sws-screen").stop();
 
 	//Performance::watches.get("sws-string").start();
-	drawCenteredString(minecraft->font, "Select world", width / 2, 8, 0xffffffff);
+	drawCenteredString(minecraft->font, I18n::get("selectWorld.title"), width / 2, 8, 0xffffffff);
 	//Performance::watches.get("sws-string").stop();
 
 	//Performance::watches.get("sws-full").stop();
@@ -530,9 +530,9 @@ void SelectWorldScreen::keyPressed( int eventKey )
 // Delete World Screen
 //
 DeleteWorldScreen::DeleteWorldScreen(const LevelSummary& level)
-:	ConfirmScreen(NULL, "Are you sure you want to delete this world?",
-						"'" + level.name + "' will be lost forever!",
-						"Delete", "Cancel", 0),
+:	ConfirmScreen(NULL, I18n::get("selectWorld.deleteQuestion"),
+						"'" + level.name + "' " + I18n::get("selectWorld.deleteWarning"),
+						I18n::get("selectWorld.deleteButton"), I18n::get("gui.cancel"), 0),
 	_level(level)
 {
 	tabButtonIndex = 1;
@@ -578,18 +578,18 @@ void EditWorldScreen::init()
 	_finiteUpgradeable = storageSource != NULL &&
 		storageSource->canConvertFiniteLevelToInfinite(_level.id);
 
-	levelNameBox = new TextBox(4, "World name");
+	levelNameBox = new TextBox(4, I18n::get("selectWorld.enterName"));
 	levelNameBox->text = _level.name;
-	bApply = new Button(5, "Apply");
-	bDelete = new Button(1, "Delete");
-	bBack = new Button(3, "Back");
+	bApply = new Button(5, I18n::get("gui.done"));
+	bDelete = new Button(1, I18n::get("selectWorld.deleteButton"));
+	bBack = new Button(3, I18n::get("gui.back"));
 	buttons.push_back(bDelete);
 	if (_convertible) {
-		bConvert = new Button(2, "Convert");
+		bConvert = new Button(2, I18n::get("selectWorld.convert"));
 		buttons.push_back(bConvert);
 	}
 	if (_finiteUpgradeable) {
-		bUpgrade = new Button(6, "Upgrade");
+		bUpgrade = new Button(6, I18n::get("selectWorld.upgrade"));
 		buttons.push_back(bUpgrade);
 	}
 	buttons.push_back(bApply);
@@ -671,16 +671,16 @@ void EditWorldScreen::tick()
 void EditWorldScreen::render(int xm, int ym, float a)
 {
 	renderBackground();
-	drawCenteredString(font, "Edit world", width / 2, 8, 0xffffffff);
-	drawString(font, "World name:", levelNameBox->x,
+	drawCenteredString(font, I18n::get("selectWorld.editTitle"), width / 2, 8, 0xffffffff);
+	drawString(font, I18n::get("selectWorld.enterName") + ":", levelNameBox->x,
 		levelNameBox->y - Font::DefaultLineHeight - 2, 0xffcccccc);
 	const int linkY = bBack->y - Font::DefaultLineHeight - 4;
 	const int useUwpY = linkY - Font::DefaultLineHeight - 2;
-	drawCenteredString(font, kPe09ConversionNotice, width / 2,
+	drawCenteredString(font, I18n::get(kPe09ConversionNotice), width / 2,
 		useUwpY - Font::DefaultLineHeight - 2, 0xffaaaaaa);
-	drawCenteredString(font, kUseUwpConversionNotice, width / 2, useUwpY,
+	drawCenteredString(font, I18n::get(kUseUwpConversionNotice), width / 2, useUwpY,
 		0xffaaaaaa);
-	drawCenteredString(font, kUwpRepositoryLabel, width / 2, linkY,
+	drawCenteredString(font, I18n::get(kUwpRepositoryLabel), width / 2, linkY,
 		0xffcccccc);
 	super::render(xm, ym, a);
 }
@@ -709,7 +709,8 @@ void EditWorldScreen::buttonClicked(Button* button)
 void EditWorldScreen::mouseClicked(int x, int y, int buttonNum)
 {
 	const int linkY = bBack->y - Font::DefaultLineHeight - 4;
-	const int linkWidth = font->width(kUwpRepositoryLabel);
+	const std::string linkLabel = I18n::get(kUwpRepositoryLabel);
+	const int linkWidth = font->width(linkLabel);
 	if (buttonNum == MouseAction::ACTION_LEFT &&
 		x >= (width - linkWidth) / 2 && x < (width + linkWidth) / 2 &&
 		y >= linkY && y < linkY + Font::DefaultLineHeight) {

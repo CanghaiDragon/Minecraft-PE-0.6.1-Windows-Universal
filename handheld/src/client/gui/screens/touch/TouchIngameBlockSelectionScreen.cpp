@@ -13,6 +13,7 @@
 #include "../../../Minecraft.h"
 #include "../../../sound/SoundEngine.h"
 #include "../../../../world/entity/player/Inventory.h"
+#include "../../../../world/level/storage/AchievementIds.h"
 #include "../../../../platform/input/Mouse.h"
 #include "../../../../util/Mth.h"
 #include "../../../../world/item/ItemInstance.h"
@@ -20,13 +21,14 @@
 #include "../../../../world/item/crafting/Recipe.h"
 #include "../../../player/input/touchscreen/TouchAreaModel.h"
 #include "../ArmorScreen.h"
+#include "../../../../locale/I18n.h"
 
 namespace Touch {
 
 #if defined(__APPLE__)
-    static const std::string demoVersionString("Not available in the Lite version");
+    static const char* demoVersionKey = "demo.notAvailableLite";
 #else
-    static const std::string demoVersionString("Not available in the demo version");
+    static const char* demoVersionKey = "demo.notAvailable";
 #endif
 
 #ifdef __APPLE__
@@ -53,12 +55,12 @@ IngameBlockSelectionScreen::IngameBlockSelectionScreen()
 :	selectedItem(0),
 	_blockList(NULL),
 	_pendingClose(false),
-	bArmor  (4, "Armor"),
+	bArmor  (4, I18n::get("container.armor")),
 	bDone   (3, ""),
 	//bDone   (3, "Done"),
-	bMenu   (2, "Menu"),
-	bCraft  (1, "Craft"),
-	bHeader (0, "Select blocks")
+	bMenu   (2, I18n::get("menu.game")),
+	bCraft  (1, I18n::get("container.crafting")),
+	bHeader (0, I18n::get("container.creative"))
 {
 }
 
@@ -69,6 +71,7 @@ IngameBlockSelectionScreen::~IngameBlockSelectionScreen()
 
 void IngameBlockSelectionScreen::init()
 {
+	if (minecraft->player != NULL) minecraft->player->awardAchievement(AchievementIds::TakingInventory);
 	Inventory* inventory = minecraft->player->inventory;
 
 	//const int itemWidth = 2 * BorderPixels + 
@@ -233,7 +236,7 @@ void IngameBlockSelectionScreen::renderDemoOverlay() {
 
 	const int centerX = (getSlotPosX(4) + getSlotPosX(5)) / 2;
 	const int centerY = (getSlotPosY(0) + getSlotPosY(1)) / 2 + 5;
-	drawCenteredString(minecraft->font, demoVersionString, centerX, centerY, 0xffffffff);
+	drawCenteredString(minecraft->font, I18n::get(demoVersionKey), centerX, centerY, 0xffffffff);
 #endif /*DEMO_MODE*/
 }
 

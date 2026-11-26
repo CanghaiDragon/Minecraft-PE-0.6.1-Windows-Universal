@@ -9,6 +9,9 @@
 
 #include "RakNetInstance.h"
 #include "../client/Minecraft.h"
+#ifndef STANDALONE_SERVER
+#include "../client/renderer/Textures.h"
+#endif
 #include "../client/player/LocalPlayer.h"
 #include "../client/gamemode/GameMode.h"
 #include "../raknet/RakPeerInterface.h"
@@ -18,6 +21,8 @@
 #endif
 #include "../server/ServerPlayer.h"
 #include "../world/entity/item/FallingTile.h"
+#include "../platform/log.h"
+#include <cstring>
 
 #define TIMES(x) for(int itc ## __LINE__ = 0; itc ## __LINE__ < x; ++ itc ## __LINE__)
 
@@ -126,7 +131,12 @@ void ServerSideNetworkHandler::redistributePacket(Packet* packet, const RakNet::
 void ServerSideNetworkHandler::displayGameMessage(const std::string& message)
 {
 #ifndef STANDALONE_SERVER
-	minecraft->gui.addMessage(message);
+	const std::string disconnectSuffix = " disconnected from the game";
+	if (message.size() >= disconnectSuffix.size() &&
+		message.compare(message.size() - disconnectSuffix.size(), disconnectSuffix.size(), disconnectSuffix) == 0)
+		minecraft->gui.addMessage(message.substr(0, message.size() - disconnectSuffix.size()) + " disconnected from the game");
+	else
+		minecraft->gui.addMessage(message);
 #else
 	LOGI("%s\n", message.c_str());
 #endif
@@ -179,8 +189,14 @@ void ServerSideNetworkHandler::handle(const RakNet::RakNetGUID& source, LoginPac
 	//
 	// Bad/incompatible client version
 	//
-	bool oldClient = packet->clientNetworkVersion < SharedConstants::NetworkProtocolLowestSupportedVersion;
-	bool oldServer = packet->clientNetworkLowestSupportedVersion > SharedConstants::NetworkProtocolVersion;
+	const int protocolVersion = minecraft->isExtendedMultiplayer()
+		? SharedConstants::ExtendedNetworkProtocolVersion
+		: SharedConstants::NetworkProtocolVersion;
+	const int lowestSupportedVersion = minecraft->isExtendedMultiplayer()
+		? SharedConstants::ExtendedNetworkProtocolVersion
+		: SharedConstants::NetworkProtocolLowestSupportedVersion;
+	bool oldClient = packet->clientNetworkVersion < lowestSupportedVersion;
+	bool oldServer = packet->clientNetworkLowestSupportedVersion > protocolVersion;
 	if (oldClient || oldServer)
 		loginStatus = oldClient? LoginStatus::Failed_ClientOld : LoginStatus::Failed_ServerOld;
 
@@ -195,6 +211,26 @@ void ServerSideNetworkHandler::handle(const RakNet::RakNetGUID& source, LoginPac
 	// Valid client version
 	//
 	Player* newPlayer = new ServerPlayer(minecraft, level);
+	if (minecraft->isExtendedMultiplayer() && packet->hasExtendedSkin &&
+		packet->skinPixels.size() == 64 * 64 * 4) {
+		newPlayer->multiplayerSkinPixels = packet->skinPixels;
+#ifndef STANDALONE_SERVER
+		if (minecraft->textures != NULL) {
+			const std::string textureName = "skins/network_" +
+				std::to_string(newPlayer->entityId) + ".png";
+			TextureData skinTexture;
+			skinTexture.w = 64;
+			skinTexture.h = 64;
+			skinTexture.numBytes = (int)newPlayer->multiplayerSkinPixels.size();
+			skinTexture.transparent = true;
+			skinTexture.data = new unsigned char[skinTexture.numBytes];
+			std::memcpy(skinTexture.data, &newPlayer->multiplayerSkinPixels[0],
+				skinTexture.numBytes);
+			minecraft->textures->assignTexture(textureName, skinTexture);
+			newPlayer->setTextureName(textureName);
+		}
+#endif
+	}
 
 	minecraft->gameMode->initAbilities(newPlayer->abilities);
 	newPlayer->owner = source;
@@ -223,7 +259,10 @@ void ServerSideNetworkHandler::handle(const RakNet::RakNetGUID& source, LoginPac
             level->getLevelData()->getGeneratorVersion(),
             gameType,
             newPlayer->entityId,
-            newPlayer->x, newPlayer->y - newPlayer->heightOffset, newPlayer->z
+            newPlayer->x, newPlayer->y - newPlayer->heightOffset, newPlayer->z,
+            level->getLevelData()->getWorldType(),
+            level->getLevelData()->getIndevType(),
+            minecraft->isExtendedMultiplayer()
         ).write(&bitStream);
 
         rakPeer->Send(&bitStream, HIGH_PRIORITY, RELIABLE_ORDERED, 0, source, false);
@@ -262,7 +301,7 @@ void ServerSideNetworkHandler::onReady_ClientGeneration(const RakNet::RakNetGUID
 		Player* player = players[i];
 
         bitStream.Reset();
-        AddPlayerPacket(player).write(&bitStream);
+		AddPlayerPacket(player, minecraft->isExtendedMultiplayer()).write(&bitStream);
         rakPeer->Send(&bitStream, HIGH_PRIORITY, RELIABLE_ORDERED, 0, source, false);
 
         if (player->getArmorTypeHash()) {
@@ -302,7 +341,7 @@ void ServerSideNetworkHandler::onReady_ClientGeneration(const RakNet::RakNetGUID
 
 	// broadcast the new player to all other players
 	bitStream.Reset();
-	AddPlayerPacket(newPlayer).write(&bitStream);
+	AddPlayerPacket(newPlayer, minecraft->isExtendedMultiplayer()).write(&bitStream);
 	rakPeer->Send(&bitStream, HIGH_PRIORITY, RELIABLE_ORDERED, 0, source, true);
 }
 
@@ -332,8 +371,29 @@ void ServerSideNetworkHandler::handle(const RakNet::RakNetGUID& source, MovePlay
 	//LOGI("MovePlayerPacket\n");
 	if (Entity* entity = level->getEntity(packet->entityId))
 	{
-		entity->xd = entity->yd = entity->zd = 0;
-		entity->lerpTo(packet->x, packet->y, packet->z, packet->yRot, packet->xRot, 3);
+		// The hosted client and the server share the same local player object.
+		// A host-side movement packet must still be redistributed to remote
+		// clients, but feeding it back through Mob::lerpTo() would overwrite the
+		// local movement with a delayed three-tick correction. This is especially
+		// visible as a pull in the opposite direction during continuous motion.
+		#if defined(MCPE_UWP)
+		// The loopback host can expose a different server-side entity pointer
+		// for the same local player.  The RakNet sender GUID is authoritative:
+		// packets originating from this peer must be broadcast, but never fed
+		// back through the three-tick interpolation correction path.
+		const bool isHostPlayer =
+			(minecraft != NULL && entity == minecraft->player) ||
+			(rakPeer != NULL && source == rakPeer->GetMyGUID());
+		#else
+		const bool isHostPlayer = false;
+		#endif
+		if (!isHostPlayer)
+		{
+			entity->xd = entity->yd = entity->zd = 0;
+			entity->lerpTo(packet->x, packet->y, packet->z, packet->yRot, packet->xRot, 3);
+		}
+		if (minecraft->isExtendedMultiplayer() && packet->hasExtendedState && entity->isPlayer())
+			((Player*)entity)->setSneaking(packet->sneaking);
 
 		// broadcast this packet to other clients
 		redistributePacket(packet, source);
@@ -376,7 +436,8 @@ void ServerSideNetworkHandler::handle(const RakNet::RakNetGUID& source, RequestC
 	if (!chunk)
         return;
 
-	ChunkDataPacket cpacket(chunk->x, chunk->z, chunk);
+	ChunkDataPacket cpacket(chunk->x, chunk->z, chunk,
+		minecraft != NULL && minecraft->isExtendedMultiplayer());
 
 	RakNet::BitStream bitStream;
 	cpacket.write(&bitStream);
@@ -602,16 +663,36 @@ void ServerSideNetworkHandler::handle(const RakNet::RakNetGUID& source, Containe
 void ServerSideNetworkHandler::handle(const RakNet::RakNetGUID& source, ContainerSetSlotPacket* packet) {
 	if (!level) return;
 
+	#if defined(_DEBUG)
+	LOGI("[CONTAINER_PACKET] side=server direction=receive type=slot container=%d slot=%d item=%d aux=%d count=%d\n",
+		packet->containerId, packet->slot, packet->item.id,
+		packet->item.getAuxValue(), packet->item.count);
+	#endif
+
 	Player* p = findPlayer(level, &source);
-	if (!p) return;
+	if (!p) {
+		#if defined(_DEBUG)
+		LOGI("[CONTAINER_PACKET] side=server action=reject reason=player_not_found container=%d slot=%d\n",
+			packet->containerId, packet->slot);
+		#endif
+		return;
+	}
 
 	if (p->containerMenu == NULL) {
 		LOGW("User has no container!\n");
+		#if defined(_DEBUG)
+		LOGI("[CONTAINER_PACKET] side=server action=reject reason=no_container container=%d slot=%d\n",
+			packet->containerId, packet->slot);
+		#endif
 		return;
 	}
 	if (p->containerMenu->containerId != packet->containerId)
 	{
 		LOGW("Wrong container id: %d vs %d\n", p->containerMenu->containerId, packet->containerId);
+		#if defined(_DEBUG)
+		LOGI("[CONTAINER_PACKET] side=server action=reject reason=container_id_mismatch expected=%d received=%d slot=%d\n",
+			p->containerMenu->containerId, packet->containerId, packet->slot);
+		#endif
 		return;
 	}
 	
@@ -696,6 +777,26 @@ void ServerSideNetworkHandler::tileEvent( int x, int y, int z, int b0, int b1 )
 {
 	TileEventPacket packet(x, y, z, b0, b1);
 	raknetInstance->send(packet);
+}
+
+void ServerSideNetworkHandler::handle(const RakNet::RakNetGUID& source,
+	ChatPacket* packet)
+{
+	if (!level || !packet || packet->message.empty())
+		return;
+	Player* sender = getPlayer(source);
+	if (!sender)
+		return;
+
+	const std::string message = sender->name + ": " + packet->message;
+#ifndef STANDALONE_SERVER
+	minecraft->gui.addMessage(message);
+#else
+	LOGI("%s\n", message.c_str());
+#endif
+	ChatPacket broadcast(message, false);
+	redistributePacket(&broadcast, source);
+	raknetInstance->send(source, broadcast);
 }
 
 Player* ServerSideNetworkHandler::getPlayer( const RakNet::RakNetGUID& source ) {

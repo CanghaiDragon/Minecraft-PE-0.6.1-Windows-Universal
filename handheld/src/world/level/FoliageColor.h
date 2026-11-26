@@ -38,6 +38,10 @@ public:
         return 0x80a755;
     }
 
+    static int getJungleColor() {
+        return 0x59c93c;
+    }
+
     static int getDefaultColor() {
         return 0x48b518;
     }

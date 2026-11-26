@@ -60,6 +60,7 @@
     <ClCompile Include="..\..\src\client\gui\screens\JoinGameScreen.cpp" />
     <ClCompile Include="..\..\src\client\gui\screens\OptionsScreen.cpp" />
     <ClCompile Include="..\..\src\client\gui\screens\PauseScreen.cpp" />
+    <ClCompile Include="..\..\src\client\gui\screens\AchievementsScreen.cpp" />
     <ClCompile Include="..\..\src\client\gui\screens\ProgressScreen.cpp" />
     <ClCompile Include="..\..\src\client\gui\screens\RenameMPLevelScreen.cpp" />
     <ClCompile Include="..\..\src\client\gui\screens\ScreenChooser.cpp" />
@@ -317,6 +318,8 @@
     <ClCompile Include="..\..\src\world\level\levelgen\LargeFeature.cpp" />
     <ClCompile Include="..\..\src\world\level\levelgen\RandomLevelSource.cpp" />
     <ClCompile Include="..\..\src\world\level\levelgen\AlphaLevelSource.cpp" />
+    <ClCompile Include="..\..\src\world\level\levelgen\IndevLevelSource.cpp" />
+    <ClCompile Include="..\..\src\world\level\levelgen\EarlyInfdevLevelSource.cpp" />
     <ClCompile Include="..\..\src\world\level\levelgen\SkyLevelSource.cpp" />
     <ClCompile Include="..\..\src\world\level\levelgen\synth\ImprovedNoise.cpp" />
     <ClCompile Include="..\..\src\world\level\levelgen\synth\PerlinNoise.cpp" />
@@ -413,6 +416,7 @@
     <ClInclude Include="..\..\src\client\gui\screens\JoinGameScreen.h" />
     <ClInclude Include="..\..\src\client\gui\screens\OptionsScreen.h" />
     <ClInclude Include="..\..\src\client\gui\screens\PauseScreen.h" />
+    <ClInclude Include="..\..\src\client\gui\screens\AchievementsScreen.h" />
     <ClInclude Include="..\..\src\client\gui\screens\PrerenderTilesScreen.h" />
     <ClInclude Include="..\..\src\client\gui\screens\ProgressScreen.h" />
     <ClInclude Include="..\..\src\client\gui\screens\RenameMPLevelScreen.h" />
@@ -924,6 +928,8 @@
     <ClInclude Include="..\..\src\world\level\levelgen\LargeFeature.h" />
     <ClInclude Include="..\..\src\world\level\levelgen\RandomLevelSource.h" />
     <ClInclude Include="..\..\src\world\level\levelgen\AlphaLevelSource.h" />
+    <ClInclude Include="..\..\src\world\level\levelgen\IndevLevelSource.h" />
+    <ClInclude Include="..\..\src\world\level\levelgen\EarlyInfdevLevelSource.h" />
     <ClInclude Include="..\..\src\world\level\levelgen\SkyLevelSource.h" />
     <ClInclude Include="..\..\src\world\level\levelgen\synth\ImprovedNoise.h" />
     <ClInclude Include="..\..\src\world\level\levelgen\synth\PerlinNoise.h" />
@@ -1147,11 +1153,41 @@
     <Copy SourceFiles="$(MSBuildThisFileDirectory)..\..\data\lang\en_US.lang"
           DestinationFolder="$(OutDir)data\lang"
           SkipUnchangedFiles="true" />
+    <Copy SourceFiles="$(MSBuildThisFileDirectory)..\..\data\lang\zh_CN.lang"
+          DestinationFolder="$(OutDir)data\lang"
+          SkipUnchangedFiles="true" />
   </Target>
   <Target Name="CopySpectatorTextureAsset" AfterTargets="Build">
     <MakeDir Directories="$(OutDir)data\images\gui" />
     <Copy SourceFiles="$(MSBuildThisFileDirectory)..\..\data\images\gui\touchgui2.png"
           DestinationFolder="$(OutDir)data\images\gui"
+          SkipUnchangedFiles="true" />
+  </Target>
+  <Target Name="CopyGuiBlockAtlas" AfterTargets="Build">
+    <MakeDir Directories="$(OutDir)data\images\gui" />
+    <Copy SourceFiles="$(MSBuildThisFileDirectory)..\..\data\images\gui\gui_blocks.png"
+          DestinationFolder="$(OutDir)data\images\gui"
+          SkipUnchangedFiles="true" />
+  </Target>
+  <Target Name="CopyLegacyTextureAtlases" AfterTargets="Build">
+    <MakeDir Directories="$(OutDir)data\images\gui" />
+    <Copy SourceFiles="$(MSBuildThisFileDirectory)..\..\data\images\terrain.png"
+          DestinationFolder="$(OutDir)data\images"
+          SkipUnchangedFiles="true" />
+    <Copy SourceFiles="$(MSBuildThisFileDirectory)..\..\data\images\gui\items.png"
+          DestinationFolder="$(OutDir)data\images\gui"
+          SkipUnchangedFiles="true" />
+    <Copy SourceFiles="$(MSBuildThisFileDirectory)..\..\data\images\gui\items_0.8.png"
+          DestinationFolder="$(OutDir)data\images\gui"
+          SkipUnchangedFiles="true" />
+  </Target>
+  <Target Name="CopyUnifontPages" AfterTargets="Build">
+    <MakeDir Directories="$(OutDir)data\images\font\unifont" />
+    <ItemGroup>
+      <UnifontPage Include="$(MSBuildThisFileDirectory)..\..\data\images\font\unifont\*.png" />
+    </ItemGroup>
+    <Copy SourceFiles="@(UnifontPage)"
+          DestinationFolder="$(OutDir)data\images\font\unifont"
           SkipUnchangedFiles="true" />
   </Target>
 </Project>

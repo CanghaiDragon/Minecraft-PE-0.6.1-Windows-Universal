@@ -8,6 +8,7 @@
 #include "../../Pos.h"
 #include "../../food/SimpleFoodData.h"
 #include "../../item/crafting/Recipe.h"
+#include <vector>
 
 class Tile;
 class ItemEntity;
@@ -56,6 +57,7 @@ public:
     static Player* asPlayer(Entity* e);
 
 	virtual void tick();
+	virtual void ride(Entity* vehicle);
     void aiStep();
 	void travel(float xa, float ya);
 
@@ -88,6 +90,8 @@ public:
 
     int getScore();
     void awardKillScore(Entity* victim, int score);
+	virtual void awardAchievement(int achievementId);
+	virtual void recordOverkillMob(int mobType);
 	void handleEntityEvent(char id);
 
 	virtual void take(Entity* e, int orgCount);
@@ -167,6 +171,7 @@ public:
     float oBob, bob;
 
     std::string name;
+	std::vector<unsigned char> multiplayerSkinPixels;
     int dimension;
 
 	Abilities abilities;

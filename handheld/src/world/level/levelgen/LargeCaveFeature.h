@@ -152,7 +152,7 @@ protected:
 
     void addFeature(Level* level, int x, int z, int xOffs, int zOffs, unsigned char* blocks, int blocksSize) {
         int caves = random.nextInt(random.nextInt(random.nextInt(40) + 1) + 1);
-        if (random.nextInt(15) != 0) caves = 0;
+        if (random.nextInt(45) != 0) caves = 0;
 
         for (int cave = 0; cave < caves; cave++) {
             float xCave = (float)(x * 16 + random.nextInt(16));

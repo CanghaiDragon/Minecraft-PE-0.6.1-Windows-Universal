@@ -354,7 +354,7 @@ void TouchscreenInput_TestFps::tick( Player* player )
 		if (Multitouch::isPressed(p) || Multitouch::isReleased(p))
 			TOUCH_TRACE("touch-area: pointer=%d event=%s pos=(%d,%d) area=%d flying=%d\n",
 				p, Multitouch::isPressed(p) ? "down" : "up", x, y, areaId,
-				player->abilities.flying ? 1 : 0);
+				(player->abilities.flying || _minecraft->isSpectatorMode()) ? 1 : 0);
 		if (areaId < AREA_DPAD_FIRST)
 		{
 			continue;
@@ -364,7 +364,7 @@ void TouchscreenInput_TestFps::tick( Player* player )
 		// movement contact even when the player is not flying.
 		const bool touchSneakJump = _options->touchSneak && areaId == AREA_DPAD_J;
 		if (areaId != AREA_PAUSE && p != _dpadPointerId &&
-			!player->abilities.flying && !touchSneakJump)
+			!player->abilities.flying && !_minecraft->isSpectatorMode() && !touchSneakJump)
 			continue;
 
 		bool setButton = false;
@@ -390,7 +390,7 @@ void TouchscreenInput_TestFps::tick( Player* player )
 				}
 			} else {
 				heldJump = true;
-				if (player->abilities.flying && !_options->touchSneak && Multitouch::isPressed(p)) {
+				if ((player->abilities.flying || _minecraft->isSpectatorMode()) && !_options->touchSneak && Multitouch::isPressed(p)) {
 					_legacyFlightHeightMode = true;
 					_legacyFlightPointer = p;
 				}
@@ -411,7 +411,7 @@ void TouchscreenInput_TestFps::tick( Player* player )
 		}
 		if (areaId == AREA_FLIGHT_UP || areaId == AREA_FLIGHT_DOWN) {
 			setButton = true;
-			if (!player->abilities.flying) setButton = false;
+			if (!player->abilities.flying && !_minecraft->isSpectatorMode()) setButton = false;
 		}
 
 		if	(areaId == AREA_DPAD_N)
@@ -419,14 +419,14 @@ void TouchscreenInput_TestFps::tick( Player* player )
 			setButton = true;
 			// Legacy flight keeps forward/back movement on the normal D-pad.
 			// Holding the jump button acts as the height modifier.
-			if (player->abilities.flying && !_options->touchSneak && _legacyFlightHeightMode)
+			if ((player->abilities.flying || _minecraft->isSpectatorMode()) && !_options->touchSneak && _legacyFlightHeightMode)
 				ya += 1;
 			else {
 				if (!isChangingFlightHeight) tmpForward = true;
 				ya += 1;
 				// In the original D-pad layout, pressing forward while swimming
 				// also applies the upward swimming impulse.
-				if (!_options->touchSneak && !player->abilities.flying &&
+				if (!_options->touchSneak && !player->abilities.flying && !_minecraft->isSpectatorMode() &&
 					player->isInWater())
 					jumping = true;
 			}
@@ -475,7 +475,7 @@ void TouchscreenInput_TestFps::tick( Player* player )
 	}
 
 	_forward = tmpForward;
-	if (player->abilities.flying && !_options->touchSneak && _legacyFlightHeightMode)
+	if ((player->abilities.flying || _minecraft->isSpectatorMode()) && !_options->touchSneak && _legacyFlightHeightMode)
 		_forward = false;
 
 	// Only jump once at a time
@@ -490,7 +490,7 @@ void TouchscreenInput_TestFps::tick( Player* player )
 	// In creative flight, hold the jump button as a modifier and use the
 	// vertical D-pad directions for ascent/descent.  Do not treat the same
 	// contacts as ordinary forward/back movement while changing height.
-	if (player->abilities.flying && _options->touchSneak) {
+	if ((player->abilities.flying || _minecraft->isSpectatorMode()) && _options->touchSneak) {
 		// The jump key is the flight modifier.  Accept both a held contact and
 		// the immediately preceding tap so a second finger can select a height.
 		const bool flightModifier = heldJump || _pressedJump;
@@ -501,7 +501,7 @@ void TouchscreenInput_TestFps::tick( Player* player )
 		// contact may enable vertical movement.  Do not feed wantUp/wantDown
 		// back into their own calculation, otherwise the state sticks forever.
 		const bool jumpModifier = heldJump || _pressedJump;
-		if (player->abilities.flying && !_options->touchSneak) {
+		if ((player->abilities.flying || _minecraft->isSpectatorMode()) && !_options->touchSneak) {
 			wantUp = _legacyFlightHeightMode && isButtonDown(AREA_DPAD_N);
 			wantDown = _legacyFlightHeightMode && isButtonDown(AREA_DPAD_S);
 		} else {
@@ -511,16 +511,16 @@ void TouchscreenInput_TestFps::tick( Player* player )
 	}
 	// Keep the flight controls functional even when the jump modifier is not
 	// held: the D-pad's up/down buttons are explicit ascent/descent controls.
-	if (player->abilities.flying && _options->touchSneak) {
+	if ((player->abilities.flying || _minecraft->isSpectatorMode()) && _options->touchSneak) {
 		wantUp = isButtonDown(AREA_FLIGHT_UP);
 		wantDown = isButtonDown(AREA_FLIGHT_DOWN);
 	}
-	if (player->abilities.flying && (wantUp || wantDown || (heldJump && !_forward)))
+	if ((player->abilities.flying || _minecraft->isSpectatorMode()) && (wantUp || wantDown || (heldJump && !_forward)))
 	{
 		isChangingFlightHeight = true;
 		ya = 0;
 	}
-	_renderFlightImage = player->abilities.flying;
+	_renderFlightImage = player->abilities.flying || _minecraft->isSpectatorMode();
 
 #ifdef WIN32
 	if (_keys[KEY_UP]) ya++;
@@ -540,7 +540,7 @@ void TouchscreenInput_TestFps::tick( Player* player )
 	}
 	static int lastFlying = -1, lastForward = -1, lastJump = -1, lastSneak = -1;
 	static int lastUp = -1, lastDown = -1, lastHeight = -1;
-	const int nowFlying = player->abilities.flying ? 1 : 0;
+	const int nowFlying = (player->abilities.flying || _minecraft->isSpectatorMode()) ? 1 : 0;
 	const int nowForward = _forward ? 1 : 0;
 	const int nowJump = jumping ? 1 : 0;
 	const int nowSneak = sneaking ? 1 : 0;

@@ -100,9 +100,12 @@ public:
 	LevelStorageSource* getLevelSource();
 
 	bool isLookingForMultiplayer;
+	void setExtendedMultiplayer(bool enabled) { _extendedMultiplayer = enabled; }
+	bool isExtendedMultiplayer() const { return _extendedMultiplayer; }
 	void locateMultiplayer();
 	void cancelLocateMultiplayer();
 	bool joinMultiplayer(const PingedCompatibleServer& server);
+	bool joinMultiplayer(const std::string& host, int port, bool forceCompatibleProtocol);
 	void hostMultiplayer(int port=19132);
 	Player* respawnPlayer(int playerId);
 	void respawnPlayer();
@@ -240,6 +243,9 @@ protected:
 	bool _finiteWorldUpgrade;
 	std::string _legacyConversionLevelId;
 	bool _optionsResetRequested;
+	bool _debugScreenshotRequested;
+	bool _debugScreenshotKeyHeld;
+	bool _extendedMultiplayer;
 	bool _pendingLeaveGame;
 	bool _pendingLeaveGameRename;
 	bool _processingDeferredLeaveGame;

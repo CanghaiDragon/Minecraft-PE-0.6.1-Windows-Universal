@@ -9,6 +9,9 @@
 #include <cmath>
 #include <fstream>
 #include <sstream>
+#include <cstdio>
+#include <vector>
+#include <setjmp.h>
 #include <windows.h>
 
 static void png_funcReadFile(png_structp pngPtr, png_bytep data, png_size_t length) {
@@ -21,6 +24,12 @@ public:
     AppPlatform_win32()
     {
     }
+
+	virtual std::string getLanguageCode()
+	{
+		return PRIMARYLANGID(GetUserDefaultUILanguage()) == LANG_CHINESE
+			? "zh_CN" : "en_US";
+	}
 
 	BinaryBlob readAssetFile(const std::string& filename) {
 		// Runtime assets are deployed beside the executable.  Visual Studio's
@@ -54,7 +63,56 @@ public:
 	}
 
     void saveScreenshot(const std::string& filename, int glWidth, int glHeight) {
-        //@todo
+        if (glWidth <= 0 || glHeight <= 0) return;
+		char executablePath[MAX_PATH] = {0};
+		DWORD length = GetModuleFileNameA(NULL, executablePath, MAX_PATH);
+		if (length == 0 || length >= MAX_PATH) return;
+		std::string directory(executablePath, length);
+		const std::string::size_type slash = directory.find_last_of("\\/");
+		if (slash == std::string::npos) return;
+		directory.erase(slash + 1);
+		const std::string screenshotDirectory = directory + "Screenshots";
+		if (!CreateDirectoryA(screenshotDirectory.c_str(), NULL) &&
+			GetLastError() != ERROR_ALREADY_EXISTS) return;
+		std::string safeName = filename;
+		const std::string::size_type nameStart = safeName.find_last_of("\\/");
+		if (nameStart != std::string::npos) safeName.erase(0, nameStart + 1);
+		if (safeName.empty()) return;
+		const std::string path = screenshotDirectory + "\\" + safeName;
+		std::string outputPath = path;
+		for (int suffix = 1; GetFileAttributesA(outputPath.c_str()) != INVALID_FILE_ATTRIBUTES; ++suffix) {
+			const std::string::size_type dot = path.find_last_of('.');
+			const std::string stem = dot == std::string::npos ? path : path.substr(0, dot);
+			const std::string extension = dot == std::string::npos ? std::string() : path.substr(dot);
+			char numbered[24];
+			sprintf(numbered, "_%d", suffix);
+			outputPath = stem + numbered + extension;
+		}
+		FILE* file = fopen(outputPath.c_str(), "wb");
+		if (!file) return;
+		std::vector<png_byte> pixels((size_t)glWidth * glHeight * 4);
+		std::vector<png_bytep> rows(glHeight);
+		glPixelStorei(GL_PACK_ALIGNMENT, 1);
+		glReadPixels(0, 0, glWidth, glHeight, GL_RGBA, GL_UNSIGNED_BYTE, &pixels[0]);
+		glPixelStorei(GL_PACK_ALIGNMENT, 4);
+		png_structp png = png_create_write_struct(PNG_LIBPNG_VER_STRING, NULL, NULL, NULL);
+		png_infop info = png ? png_create_info_struct(png) : NULL;
+		if (!png || !info || setjmp(png_jmpbuf(png))) {
+			if (png) png_destroy_write_struct(&png, info ? &info : NULL);
+			fclose(file);
+			return;
+		}
+		png_init_io(png, file);
+		png_set_IHDR(png, info, glWidth, glHeight, 8, PNG_COLOR_TYPE_RGBA,
+			PNG_INTERLACE_NONE, PNG_COMPRESSION_TYPE_DEFAULT, PNG_FILTER_TYPE_DEFAULT);
+		png_write_info(png, info);
+		const size_t stride = (size_t)glWidth * 4;
+		for (int y = 0; y < glHeight; ++y)
+			rows[y] = &pixels[(size_t)(glHeight - 1 - y) * stride];
+		png_write_image(png, &rows[0]);
+		png_write_end(png, info);
+		png_destroy_write_struct(&png, &info);
+		fclose(file);
     }
 
     __inline unsigned int rgbToBgr(unsigned int p) {

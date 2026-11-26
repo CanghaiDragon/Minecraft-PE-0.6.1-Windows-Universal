@@ -21,6 +21,7 @@
 #include "SimpleChooseLevelScreen.h"
 #include "../../renderer/Textures.h"
 #include "../../../SharedConstants.h"
+#include "../../../locale/I18n.h"
 #include "../../../platform/input/Mouse.h"
 
 namespace {
@@ -41,12 +42,12 @@ const char* getBuildArchitecture() {
 
 // Some kind of default settings, might be overridden in ::init
 StartMenuScreen::StartMenuScreen()
-:	bHost(    2, 0, 0, 200, 22, "Singleplayer"),
-	bJoin(    3, 0, 0, 200, 22, "Multiplayer"),
-	bOptions( 4, 0, 0,  98, 22, "Options..."),
-	bQuit(    6, 0, 0,  98, 22, "Quit Game"),
+:	bHost(    2, 0, 0, 200, 22, I18n::get("menu.singleplayer")),
+	bJoin(    3, 0, 0, 200, 22, I18n::get("menu.multiplayer")),
+	bOptions( 4, 0, 0,  98, 22, I18n::get("menu.options")),
+	bQuit(    6, 0, 0,  98, 22, I18n::get("menu.quit")),
 	bSkin(    8, ""),
-	bBuy(     5, 0, 0, 78, 22, "Buy"),
+	bBuy(     5, 0, 0, 78, 22, I18n::get("menu.buy")),
 	bTest(    999, 0, 0, 78, 22, "Create")
 {
 	ImageDef skinImage;
@@ -90,9 +91,10 @@ void StartMenuScreen::init()
 		tabButtons.push_back(&bBuy);
 	#endif
 
-	copyright = "\xffMojang AB";//. Do not distribute!";
+	// UTF-8 U+00A9 is mapped to the original © glyph in the Mojang atlas.
+	copyright = "\xC2\xA9" "Mojang AB";//. Do not distribute!";
 	githubUrl = "https://github.com/CanghaiDragon/Minecraft-PE-0.6.1-Windows-Universal/tree/master";
-	githubLabel = "Visit Github Repository";
+	githubLabel = I18n::get("menu.githubRepository");
 	buildInfo = std::string("Windows Universal v1.1.1 build ") + getBuildArchitecture();
 
 	#ifdef PRE_ANDROID23

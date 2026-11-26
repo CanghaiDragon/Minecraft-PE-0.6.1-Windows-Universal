@@ -5,6 +5,7 @@
 #include "../../Minecraft.h"
 #include "../../sound/SoundEngine.h"
 #include "../../../world/entity/player/Inventory.h"
+#include "../../../world/level/storage/AchievementIds.h"
 #include "../../../platform/input/Mouse.h"
 
 #include "../Gui.h"
@@ -15,11 +16,12 @@
 #include "crafting/WorkbenchScreen.h"
 #include "../components/Button.h"
 #include "../../../world/item/crafting/Recipe.h"
+#include "../../../locale/I18n.h"
 
 #if defined(__APPLE__)
-    static const std::string demoVersionString("Not available in the Lite version");
+    static const char* demoVersionKey = "demo.notAvailableLite";
 #else
-    static const std::string demoVersionString("Not available in the demo version");
+    static const char* demoVersionKey = "demo.notAvailable";
 #endif
 
 IngameBlockSelectionScreen::IngameBlockSelectionScreen() 
@@ -29,13 +31,14 @@ IngameBlockSelectionScreen::IngameBlockSelectionScreen()
 	InventoryRows(1),
 	InventoryCols(1),
 	InventorySize(1),
-	bArmor(1, "Armor"),
-	bCraft(2, "Craft")
+	bArmor(1, I18n::get("container.armor")),
+	bCraft(2, I18n::get("container.crafting"))
 {
 }
 
 void IngameBlockSelectionScreen::init()
 {
+	if (minecraft->player != NULL) minecraft->player->awardAchievement(AchievementIds::TakingInventory);
 	Inventory* inventory = minecraft->player->inventory;
 	InventoryCols = minecraft->isCreativeMode()? 13 : 9;
 	InventorySize = inventory->getContainerSize() - Inventory::MAX_SELECTION_SIZE;
@@ -162,7 +165,9 @@ void IngameBlockSelectionScreen::renderSlot(int slot, int x, int y, float a)
 	ItemInstance* item = minecraft->player->inventory->getItem(slot);
 	if (!item) return;
 
-	ItemRenderer::renderGuiItem(minecraft->font, minecraft->textures, item, (float)x, (float)y, true);
+	const ItemRenderer::GuiItemPreview preview = minecraft->isCreativeMode()
+		? ItemRenderer::PreviewCompatBlockModel : ItemRenderer::DefaultIcon;
+	ItemRenderer::renderGuiItem(minecraft->font, minecraft->textures, item, (float)x, (float)y, 16, 16, true, preview);
 
 	if (minecraft->gameMode->isCreativeType()) return;
 	if (!isAllowed(slot - Inventory::MAX_SELECTION_SIZE)) return;
@@ -334,7 +339,7 @@ void IngameBlockSelectionScreen::renderDemoOverlay() {
 
 	const int centerX = (getSlotPosX(4) + getSlotPosX(5)) / 2;
 	const int centerY = (getSlotPosY(3) + getSlotPosY(InventoryRows-1)) / 2 + 5;
-	drawCenteredString(minecraft->font, demoVersionString, centerX, centerY, 0xffffffff);
+	drawCenteredString(minecraft->font, I18n::get(demoVersionKey), centerX, centerY, 0xffffffff);
 #endif /*DEMO_MODE*/
 }
 

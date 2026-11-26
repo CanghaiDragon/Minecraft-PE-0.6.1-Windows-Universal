@@ -18,6 +18,8 @@ namespace SharedConstants
 	// 0.6.0 uses NPv9
     const int NetworkProtocolVersion = 9;
 	const int NetworkProtocolLowestSupportedVersion = 9;
+	// Optional project extension; protocol 9 stays wire-compatible with PE 0.6.
+	const int ExtendedNetworkProtocolVersion = 10;
 	const int GameProtocolVersion = 1;
 	const int GameProtocolLowestSupportedVersion = 1;
 

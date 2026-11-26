@@ -37,7 +37,9 @@ public:
 	static const char* Skin_Menu;
 	static const char* Touch_Sneak;
 	static const char* Extra_DebugScreen;
+	static const char* Extra_Achievements;
 	static const char* Extra_JavaUI;
+	static const char* Language;
 };
 
 #endif /*NET_MINECRAFT_CLIENT__OptionsStrings_H__*/

@@ -4,7 +4,9 @@
 #include "OptionsItem.h"
 #include "Slider.h"
 #include "TextBox.h"
+#include "../screens/OptionsScreen.h"
 #include "../../../locale/I18n.h"
+#include "../../../platform/input/Mouse.h"
 #include "../../sound/SoundEngine.h"
 
 namespace {
@@ -21,7 +23,7 @@ private:
 
 class ClearSkinCacheButton : public Touch::TButton {
 public:
-	ClearSkinCacheButton() : Touch::TButton(0, "Clear") {}
+	ClearSkinCacheButton() : Touch::TButton(0, I18n::get("options.clear")) {}
 	virtual void mouseClicked(Minecraft* minecraft, int x, int y, int buttonNum) {
 		if (buttonNum == MouseAction::ACTION_LEFT && clicked(minecraft, x, y)) {
 			minecraft->options.clearImportedSkin();
@@ -32,7 +34,7 @@ public:
 
 class ImportSkinButton : public Touch::TButton {
 public:
-	ImportSkinButton() : Touch::TButton(0, "Import") {}
+	ImportSkinButton() : Touch::TButton(0, I18n::get("options.import")) {}
 	virtual void mouseClicked(Minecraft* minecraft, int x, int y, int buttonNum) {
 		if (buttonNum == MouseAction::ACTION_LEFT && clicked(minecraft, x, y)) {
 			minecraft->options.importSkinFromFile();
@@ -43,7 +45,7 @@ public:
 
 class RestoreDefaultsButton : public Touch::TButton {
 public:
-	RestoreDefaultsButton() : Touch::TButton(0, "Apply") {}
+	RestoreDefaultsButton() : Touch::TButton(0, I18n::get("options.apply")) {}
 	virtual void mouseClicked(Minecraft* minecraft, int x, int y, int buttonNum) {
 		if (buttonNum == MouseAction::ACTION_LEFT && clicked(minecraft, x, y)) {
 			if (minecraft != NULL)
@@ -52,6 +54,47 @@ public:
 				minecraft->soundEngine->playUI("random.click", 1, 1);
 		}
 	}
+};
+
+class LanguageModeButton : public Button {
+public:
+	LanguageModeButton(OptionsScreen* screen, const std::string& mode,
+		const std::string& label) : Button(0, label), screen(screen), mode(mode), label(label)
+	{
+		height = 26;
+	}
+
+	void render(Minecraft* minecraft, int mouseX, int mouseY) override
+	{
+		if (!visible) return;
+		const bool selected = screen->getLanguageMode() == mode;
+		const bool hovered = active && isInside(mouseX, mouseY);
+		if (selected)
+		{
+			fill(x, y, x + width, y + height, 0xff808080);
+			if (width > 2 && height > 2)
+				fill(x + 1, y + 1, x + width - 1, y + height - 1, 0xff000000);
+		}
+		const int textHeight = minecraft->font->lineHeightFor(label);
+		drawCenteredString(minecraft->font, label, x + width / 2,
+			y + (height - textHeight) / 2,
+			(selected || hovered) ? 0xffffa0 : 0xe0e0e0);
+	}
+
+	void mouseClicked(Minecraft* minecraft, int x, int y, int buttonNum) override
+	{
+		if (buttonNum == MouseAction::ACTION_LEFT && clicked(minecraft, x, y))
+		{
+			if (minecraft->soundEngine != nullptr)
+				minecraft->soundEngine->playUI("random.click", 1, 1);
+			screen->requestLanguageChange(mode);
+		}
+	}
+
+private:
+	OptionsScreen* screen;
+	std::string mode;
+	std::string label;
 };
 }
 
@@ -123,7 +166,7 @@ OptionsGroup& OptionsGroup::addRestoreDefaultsItem(Minecraft* minecraft) {
 	RestoreDefaultsButton* element = new RestoreDefaultsButton();
 	element->width = 70;
 	element->height = 20;
-	addChild(new OptionsItem("Restore Default Settings", element));
+	addChild(new OptionsItem(I18n::get("options.restoreDefaults"), element));
 	setupPositions();
 	return *this;
 }
@@ -142,6 +185,21 @@ OptionsGroup& OptionsGroup::addImportSkinItem(Minecraft* minecraft) {
 	element->width = 70;
 	element->height = 20;
 	addChild(new OptionsItem(I18n::get("options.importSkin"), element));
+	setupPositions();
+	return *this;
+}
+
+OptionsGroup& OptionsGroup::addLanguageModes(Minecraft* minecraft, OptionsScreen* screen) {
+	(void)minecraft;
+	static const char* modes[] = { "origin", "system", "en_US", "zh_CN" };
+	static const char* labels[] = {
+		"options.language.mode.origin",
+		"options.language.mode.system",
+		"options.language.mode.english",
+		"options.language.mode.simplifiedChinese"
+	};
+	for (int i = 0; i < 4; ++i)
+		addChild(new LanguageModeButton(screen, modes[i], I18n::get(labels[i])));
 	setupPositions();
 	return *this;
 }

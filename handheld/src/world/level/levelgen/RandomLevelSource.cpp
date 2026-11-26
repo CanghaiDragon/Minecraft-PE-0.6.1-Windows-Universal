@@ -1,4 +1,5 @@
 #include "RandomLevelSource.h"
+#include "feature/LakeFeature.h"
 
 #include "feature/FeatureInclude.h"
 #include "../Level.h"
@@ -231,6 +232,24 @@ void RandomLevelSource::postProcess(ChunkSource* parent, int xt, int zt) {
     int xScale = random.nextInt() / 2 * 2 + 1;
     int zScale = random.nextInt() / 2 * 2 + 1;
     random.setSeed(((xt * xScale) + (zt * zScale)) ^ level->getSeed());
+
+	// Java-style lakes are generated in infinite worlds, not finite PE maps.
+	if (level->getLevelData()->getWorldType() == WorldType::Infinite) {
+		if (random.nextInt(4) == 0) {
+			LakeFeature feature(Tile::calmWater->id);
+			feature.place(level, &random, xo + random.nextInt(16) + 8,
+				random.nextInt(128), zo + random.nextInt(16) + 8);
+		}
+		if (random.nextInt(8) == 0) {
+			const int x = xo + random.nextInt(16) + 8;
+			const int y = random.nextInt(random.nextInt(120) + 8);
+			const int z = zo + random.nextInt(16) + 8;
+			if (y < 64 || random.nextInt(10) == 0) {
+				LakeFeature feature(Tile::calmLava->id);
+				feature.place(level, &random, x, y, z);
+			}
+		}
+	}
 
 	// //@todo: hide those chunks if they are aren't visible
 //    if (random.nextInt(4) == 0) {

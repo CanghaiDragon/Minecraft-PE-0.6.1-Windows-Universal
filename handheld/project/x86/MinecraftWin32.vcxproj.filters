@@ -251,6 +251,8 @@
     <ClCompile Include="..\..\src\world\level\levelgen\AlphaLevelSource.cpp">
       <Filter>Source Files\world\level\levelgen</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\src\world\level\levelgen\IndevLevelSource.cpp"><Filter>Source Files\world\level\levelgen</Filter></ClCompile>
+    <ClCompile Include="..\..\src\world\level\levelgen\EarlyInfdevLevelSource.cpp"><Filter>Source Files\world\level\levelgen</Filter></ClCompile>
     <ClCompile Include="..\..\src\world\level\levelgen\SkyLevelSource.cpp">
       <Filter>Source Files\world\level\levelgen</Filter>
     </ClCompile>
@@ -765,6 +767,9 @@
       <Filter>Source Files\util</Filter>
     </ClCompile>
     <ClCompile Include="..\..\src\client\gui\screens\PauseScreen.cpp">
+      <Filter>Source Files\client\gui\screens</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\src\client\gui\screens\AchievementsScreen.cpp">
       <Filter>Source Files\client\gui\screens</Filter>
     </ClCompile>
     <ClCompile Include="..\..\src\world\level\storage\RegionFile.cpp">
@@ -1372,6 +1377,8 @@
     <ClInclude Include="..\..\src\world\level\levelgen\AlphaLevelSource.h">
       <Filter>Source Files\world\level\levelgen</Filter>
     </ClInclude>
+    <ClInclude Include="..\..\src\world\level\levelgen\IndevLevelSource.h"><Filter>Source Files\world\level\levelgen</Filter></ClInclude>
+    <ClInclude Include="..\..\src\world\level\levelgen\EarlyInfdevLevelSource.h"><Filter>Source Files\world\level\levelgen</Filter></ClInclude>
     <ClInclude Include="..\..\src\world\level\levelgen\SkyLevelSource.h">
       <Filter>Source Files\world\level\levelgen</Filter>
     </ClInclude>
@@ -2309,6 +2316,9 @@
       <Filter>Source Files\util</Filter>
     </ClInclude>
     <ClInclude Include="..\..\src\client\gui\screens\PauseScreen.h">
+      <Filter>Source Files\client\gui\screens</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\src\client\gui\screens\AchievementsScreen.h">
       <Filter>Source Files\client\gui\screens</Filter>
     </ClInclude>
     <ClInclude Include="..\..\src\world\level\storage\PlayerData.h">

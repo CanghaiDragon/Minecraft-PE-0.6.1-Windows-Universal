@@ -39,6 +39,7 @@ public:
 
 	void handleClick(int button, int x, int y);
 	void handleKeyPressed( int key );
+	void showSelectedItemName();
 
 	void tick();
 	void render(float a, bool mouseFree, int xMouse, int yMouse);
