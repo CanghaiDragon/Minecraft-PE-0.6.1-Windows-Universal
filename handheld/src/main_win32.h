@@ -17,6 +17,7 @@
 #define WIN32_LEAN_AND_MEAN 1
 #include <windows.h>
 #include <windowsx.h>
+#include <imm.h>
 
 #include <WinSock2.h>
 #include <process.h>
@@ -24,12 +25,17 @@
 #include <cstdio>
 #include <cstring>
 #include <cstdint>
+#include <string>
 #include "platform/input/Mouse.h"
 #include "platform/input/Multitouch.h"
 #include "platform/input/TouchTrace.h"
 #include "util/Mth.h"
 #include "AppPlatform_win32.h"
+#include "NinecraftApp.h"
+#include "client/gui/screens/ChatScreen.h"
 #include "../data/images/resource.h"
+
+#pragma comment(lib, "Imm32.lib")
 
 static App* g_app = 0;
 static volatile bool g_running = true;
@@ -121,6 +127,83 @@ static int g_win32PrimaryTouch = -1;
 // omit the following WM_CHAR.  Keep the pending numeric character so the
 // key-down can be used as a fallback without duplicating a normal WM_CHAR.
 static char g_win32PendingNumericChar = 0;
+static bool g_win32ChatImeComposing = false;
+
+static ChatScreen* getFocusedWin32ChatScreen() {
+	if (!g_app) return NULL;
+	NinecraftApp* app = static_cast<NinecraftApp*>(g_app);
+	ChatScreen* chat = dynamic_cast<ChatScreen*>(app->screen);
+	return chat && chat->isMessageInputFocused() ? chat : NULL;
+}
+
+static std::string utf8FromWin32ImeString(const std::wstring& text) {
+	if (text.empty()) return std::string();
+	const int sourceLength = static_cast<int>(text.length());
+	const int byteCount = WideCharToMultiByte(CP_UTF8, 0, text.c_str(),
+		sourceLength, NULL, 0, NULL, NULL);
+	if (byteCount <= 0) return std::string();
+	std::string utf8(static_cast<size_t>(byteCount), '\0');
+	if (WideCharToMultiByte(CP_UTF8, 0, text.c_str(), sourceLength,
+		&utf8[0], byteCount, NULL, NULL) != byteCount)
+		return std::string();
+	return utf8;
+}
+
+static bool readWin32ImeString(HWND hWnd, DWORD stringKind, std::wstring& result) {
+	HIMC context = ImmGetContext(hWnd);
+	if (!context) return false;
+	const LONG byteCount = ImmGetCompositionStringW(context, stringKind,
+		NULL, 0);
+	if (byteCount < 0 || byteCount % sizeof(wchar_t) != 0) {
+		ImmReleaseContext(hWnd, context);
+		return false;
+	}
+	result.assign(static_cast<size_t>(byteCount) / sizeof(wchar_t), L'\0');
+	LONG copied = 0;
+	if (byteCount > 0)
+		copied = ImmGetCompositionStringW(context, stringKind, &result[0],
+			static_cast<DWORD>(byteCount));
+	ImmReleaseContext(hWnd, context);
+	if (copied < 0 || copied % sizeof(wchar_t) != 0)
+		return false;
+	result.resize(static_cast<size_t>(copied) / sizeof(wchar_t));
+	return true;
+}
+
+static bool updateWin32ImeComposition(HWND hWnd, ChatScreen* chat) {
+	if (!chat) return false;
+	std::wstring composition;
+	if (!readWin32ImeString(hWnd, GCS_COMPSTR, composition)) return false;
+	chat->setImeCompositionText(utf8FromWin32ImeString(composition));
+	return true;
+}
+
+static bool commitWin32ImeResult(HWND hWnd, ChatScreen* chat) {
+	if (!chat) return false;
+	std::wstring result;
+	if (!readWin32ImeString(hWnd, GCS_RESULTSTR, result)) return false;
+	chat->commitImeText(utf8FromWin32ImeString(result));
+	return true;
+}
+
+static void positionWin32ImeForChat(HWND hWnd, ChatScreen* chat) {
+	if (!chat) return;
+	HIMC context = ImmGetContext(hWnd);
+	if (!context) return;
+	int x = 0, y = 0;
+	chat->getImeCompositionPosition(x, y);
+	COMPOSITIONFORM composition = {};
+	composition.dwStyle = CFS_POINT;
+	composition.ptCurrentPos.x = x;
+	composition.ptCurrentPos.y = y;
+	ImmSetCompositionWindow(context, &composition);
+	CANDIDATEFORM candidate = {};
+	candidate.dwIndex = 0;
+	candidate.dwStyle = CFS_CANDIDATEPOS;
+	candidate.ptCurrentPos = composition.ptCurrentPos;
+	ImmSetCandidateWindow(context, &candidate);
+	ImmReleaseContext(hWnd, context);
+}
 
 // The legacy x86 libEGL/libGLES_CM pair is Imagination's PowerVR PVRVFrame
 // emulator.  Its optional control panel is useful for SDK development but is
@@ -269,10 +352,40 @@ void toggleResolutions(HWND hwnd, int direction) {
 
 LRESULT WINAPI windowProc ( HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam ) {
 	LRESULT retval = 1;
+	ChatScreen* chat = NULL;
+	if (uMsg == WM_IME_STARTCOMPOSITION || uMsg == WM_IME_COMPOSITION ||
+		uMsg == WM_IME_ENDCOMPOSITION || uMsg == WM_KEYDOWN ||
+		uMsg == WM_KEYUP || uMsg == WM_CHAR || uMsg == WM_IME_CHAR)
+		chat = getFocusedWin32ChatScreen();
+	if (g_win32ChatImeComposing && !chat &&
+		(uMsg == WM_IME_STARTCOMPOSITION || uMsg == WM_IME_COMPOSITION ||
+		 uMsg == WM_KEYDOWN || uMsg == WM_KEYUP || uMsg == WM_CHAR ||
+		 uMsg == WM_IME_CHAR))
+		g_win32ChatImeComposing = false;
 	
 	switch (uMsg)
 	{
+	case WM_IME_STARTCOMPOSITION:
+		if (chat) {
+			g_win32ChatImeComposing = true;
+			positionWin32ImeForChat(hWnd, chat);
+		}
+		return DefWindowProc(hWnd, uMsg, wParam, lParam);
+	case WM_IME_COMPOSITION:
+		if (chat && (lParam & GCS_RESULTSTR) &&
+			commitWin32ImeResult(hWnd, chat))
+			return 0;
+		if (chat && (lParam & GCS_COMPSTR))
+			updateWin32ImeComposition(hWnd, chat);
+		return DefWindowProc(hWnd, uMsg, wParam, lParam);
+	case WM_IME_ENDCOMPOSITION:
+		if (chat)
+			chat->cancelImeComposition();
+		g_win32ChatImeComposing = false;
+		return DefWindowProc(hWnd, uMsg, wParam, lParam);
 	case WM_KEYDOWN: {
+		if (chat && g_win32ChatImeComposing)
+			return DefWindowProc(hWnd, uMsg, wParam, lParam);
 		if (wParam == 33) toggleResolutions(hWnd, -1);
 		if (wParam == 34) toggleResolutions(hWnd, +1);
 		unsigned char k = transformKey_win32(wParam);
@@ -285,11 +398,15 @@ LRESULT WINAPI windowProc ( HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam )
 		return 0;
 	}
 	case WM_KEYUP: {
+		if (chat && g_win32ChatImeComposing)
+			return DefWindowProc(hWnd, uMsg, wParam, lParam);
 		unsigned char k = transformKey_win32(wParam);
 		if (k) Keyboard::feed(k, 0);
 		return 0;
 	}
 	case WM_CHAR: {
+		if (chat && g_win32ChatImeComposing)
+			return 0;
 		//LOGW("WM_CHAR: %d\n", wParam);
 		if (wParam >= 32) {
 			char character = (char)wParam;
@@ -302,6 +419,8 @@ LRESULT WINAPI windowProc ( HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam )
 	}
 	case WM_UNICHAR:
 	case WM_IME_CHAR: {
+		if (uMsg == WM_IME_CHAR && chat)
+			return 0; // GCS_RESULTSTR above already inserted the committed text.
 		// Text input from IMEs and newer touch keyboards is often delivered via
 		// one of these messages instead of WM_CHAR.
 		if (uMsg == WM_UNICHAR && wParam == UNICODE_NOCHAR)

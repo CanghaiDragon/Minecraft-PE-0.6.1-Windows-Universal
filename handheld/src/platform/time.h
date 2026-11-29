@@ -9,6 +9,7 @@ float getTimeS();
 int getTimeMs();
 int getRawTimeS();
 int getEpochTimeS();
+std::string getLocalDateTimeString(int epochSeconds);
 
 void sleepMs(int ms);
 

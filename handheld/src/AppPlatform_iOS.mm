@@ -6,6 +6,7 @@
 #import "../project/iosproj/minecraftpe/dialogs/BaseDialogController.h"
 #import "../project/iosproj/minecraftpe/PVRTexture.h"
 #import "client/gui/screens/DialogDefinitions.h"
+#import "platform/time.h"
 
 #import "terrain_565.h"
 
@@ -189,21 +190,7 @@ void AppPlatform_iOS::buyGame() {
 }
 
 std::string AppPlatform_iOS::getDateString(int s) {
-
-    NSDate* date = [NSDate dateWithTimeIntervalSince1970:s];
-    
-    NSDateFormatter *dateFormatter = [[NSDateFormatter alloc] init];
-    //dateFormatter.dateFormat = @"yyyy-MM-dd HH:mm";
-
-    [dateFormatter setDateStyle:NSDateFormatterMediumStyle];
-    [dateFormatter setTimeStyle:NSDateFormatterShortStyle];
-    
-    //NSTimeZone *gmt = [NSTimeZone timeZoneWithAbbreviation:@"GMT"];
-    //[dateFormatter setTimeZone:gmt];
-    NSString *timeStamp = [dateFormatter stringFromDate:date];
-    [dateFormatter release];
-
-    return std::string( [timeStamp UTF8String] );
+	return getLocalDateTimeString(s);
 }
 
 int AppPlatform_iOS::getScreenWidth()  { return 480; }

@@ -21,6 +21,8 @@ static const int AREA_DPAD_J = 105;
 static const int AREA_PAUSE = 106;
 static const int AREA_FLIGHT_UP = 107;
 static const int AREA_FLIGHT_DOWN = 108;
+static const int AREA_SCREENSHOT = 109;
+static const int AREA_CHAT = 110;
 
 static int cPressed = 0;
 static int cReleased = 0;
@@ -70,6 +72,7 @@ TouchscreenInput_TestFps::TouchscreenInput_TestFps( Minecraft* mc, Options* opti
 	_northJump(false),
 	_forward(false),
 	_boundingRectangle(0, 0, 1, 1),
+	_topRightControlsArea(0, 0, 0, 0),
 	_pressedJump(false),
 	_pauseIsDown(false),
 	_sneakTapTime(-999),
@@ -77,6 +80,9 @@ TouchscreenInput_TestFps::TouchscreenInput_TestFps( Minecraft* mc, Options* opti
 	aRight(0),
 	aUp(0),
 	aDown(0),
+	aPause(0),
+	aScreenshot(0),
+	aChat(0),
 	aJump(0),
 	aSneak(0),
 	aJumpRight(0),
@@ -113,7 +119,7 @@ void TouchscreenInput_TestFps::clear() {
 	// These areas are owned by TouchAreaModel.  Clear the non-owning pointers
 	// immediately so a render that races a layout rebuild cannot use freed
 	// storage.
-	aLeft = aRight = aUp = aDown = aPause = NULL;
+	aLeft = aRight = aUp = aDown = aPause = aScreenshot = aChat = NULL;
 	aJump = aSneak = aJumpRight = NULL;
 
 	delete aUpLeft; aUpLeft = NULL; // @todo: SAFEDEL
@@ -226,6 +232,14 @@ void TouchscreenInput_TestFps::onConfigChanged(const Config& c) {
                                                           4,
                                                           w - 4,
 	                                                          4 + btnSize));
+	_model.addArea(AREA_SCREENSHOT, aScreenshot = new RectangleArea(
+		w - 6 - 2 * btnSize, 4, w - 6 - btnSize, 4 + btnSize));
+	_model.addArea(AREA_CHAT, aChat = new RectangleArea(
+		w - 8 - 3 * btnSize, 4, w - 8 - 2 * btnSize, 4 + btnSize));
+	// Keep all three top-right controls outside the camera-turn area, including
+	// while the optional debug controls are hidden.
+	_topRightControlsArea = RectangleArea(w - 8 - 3 * btnSize,
+		4, w - 4, 4 + btnSize);
 	TOUCH_TRACE("touch-layout: screen=(%.0f,%.0f) sneak=%d dpad=(%.1f,%.1f,%.1f,%.1f) sneakArea=(%.1f,%.1f,%.1f,%.1f) jumpArea=(%.1f,%.1f,%.1f,%.1f) flightUp=(%.1f,%.1f,%.1f,%.1f) flightDown=(%.1f,%.1f,%.1f,%.1f)\n",
 		w, h, _options->touchSneak ? 1 : 0,
 		_boundingRectangle._x0, _boundingRectangle._y0, _boundingRectangle._x1, _boundingRectangle._y1,
@@ -266,7 +280,7 @@ void TouchscreenInput_TestFps::releaseAllKeys()
 	xa = 0;
 	ya = 0;
 
-	for (int i = 0; i<10; ++i)
+	for (int i = 0; i<11; ++i)
 		_buttons[i] = false;
 #ifdef WIN32
 	for (int i = 0; i<NumKeys; ++i)
@@ -294,10 +308,10 @@ void TouchscreenInput_TestFps::tick( Player* player )
 	bool tmpForward = false;
 	bool tmpNorthJump = false;
 
-	// Clear every touch-control slot, including the right-side flight buttons
-	// (indices 7 and 8).  Leaving those slots set makes ascent/descent persist
-	// after the finger is released and can destabilize the next world entry.
-	for (int i = 0; i < 10; ++i)
+	// Clear every touch-control slot, including the right-side flight controls
+	// and the optional screenshot/chat buttons (indices 7 through 10). Leaving
+	// a slot set can keep an action active after its finger has been released.
+	for (int i = 0; i < 11; ++i)
 		_buttons[i] = false;
 
 	const int* pointerIds;
@@ -363,7 +377,7 @@ void TouchscreenInput_TestFps::tick( Player* player )
 		// right-side jump contact, which must be accepted alongside the left
 		// movement contact even when the player is not flying.
 		const bool touchSneakJump = _options->touchSneak && areaId == AREA_DPAD_J;
-		if (areaId != AREA_PAUSE && p != _dpadPointerId &&
+		if (areaId != AREA_PAUSE && areaId != AREA_SCREENSHOT && areaId != AREA_CHAT && p != _dpadPointerId &&
 			!player->abilities.flying && !_minecraft->isSpectatorMode() && !touchSneakJump)
 			continue;
 
@@ -470,6 +484,18 @@ void TouchscreenInput_TestFps::tick( Player* player )
                 _minecraft->soundEngine->playUI("random.click", 1, 1);
 				_minecraft->screenChooser.setScreen(SCREEN_PAUSE);
             }
+		}
+		else if (areaId == AREA_SCREENSHOT && _options->debugScreenEnabled) {
+			setButton = true;
+			if (Multitouch::isReleased(p))
+				_minecraft->requestDebugScreenshot();
+		}
+		else if (areaId == AREA_CHAT && _options->debugScreenEnabled) {
+			setButton = true;
+			if (Multitouch::isReleased(p)) {
+				_minecraft->soundEngine->playUI("random.click", 1, 1);
+				_minecraft->screenChooser.setScreen(SCREEN_CHAT);
+			}
 		}
 		_buttons[areaId - AREA_DPAD_FIRST] = setButton;
 	}
@@ -637,7 +663,7 @@ const RectangleArea& TouchscreenInput_TestFps::getRectangleArea()
 }
 const RectangleArea& TouchscreenInput_TestFps::getPauseRectangleArea()
 {
-    return *aPause;
+    return _topRightControlsArea;
 }
 
 void TouchscreenInput_TestFps::rebuild() {
@@ -725,6 +751,14 @@ void TouchscreenInput_TestFps::rebuild() {
 	
 
 	if (!_minecraft->screen) {
+		if (_options->debugScreenEnabled) {
+			if (isButtonDown(AREA_SCREENSHOT)) t.colorABGR(cPressedPause);
+			else t.colorABGR(cReleasedPause);
+			drawRectangleArea(t, aScreenshot, 200, 82, 18.0f);
+			if (isButtonDown(AREA_CHAT)) t.colorABGR(cPressedPause);
+			else t.colorABGR(cReleasedPause);
+			drawRectangleArea(t, aChat, 200, 100, 18.0f);
+		}
 		if (isButtonDown(AREA_PAUSE))  t.colorABGR(cPressedPause);
 		else						   t.colorABGR(cReleasedPause);
 		

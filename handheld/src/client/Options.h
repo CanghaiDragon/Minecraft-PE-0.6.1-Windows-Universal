@@ -69,6 +69,7 @@ public:
 		static const Option DEBUG_SCREEN;
 		static const Option ACHIEVEMENTS;
 		static const Option JAVA_UI;
+		static const Option PE08_RECIPES;
 
 		static const Option PIXELS_PER_MILLIMETER;
 		static const Option FOV;
@@ -182,6 +183,8 @@ public:
 	// Enables the F3 debug screen and its touch/pause-screen button.
 	bool debugScreenEnabled;
 	bool achievementsEnabled;
+	// Opt-in display of the isolated PE 0.7/0.8 recipe category.
+	bool pe08RecipesEnabled;
 
     bool isFlying;
     bool smoothCamera;
@@ -226,6 +229,7 @@ public:
 	{
 		thirdPersonView = false;
 		thirdPersonViewMode = THIRD_PERSON_FIRST;
+		pe08RecipesEnabled = false;
 		activeDefaultProfile = DefaultProfile::DesktopDefault;
 		javaUi = false;
 		languageCode = "system";
@@ -330,6 +334,7 @@ public:
 			if (!debugScreenEnabled) renderDebug = false;
 		}
 		if (option == &Option::ACHIEVEMENTS) achievementsEnabled = !achievementsEnabled;
+		if (option == &Option::PE08_RECIPES) pe08RecipesEnabled = !pe08RecipesEnabled;
 		if (option == &Option::JAVA_UI) javaUi = !javaUi;
 		if (option == &Option::VIEW_BOBBING)	bobView = !bobView;
 		if (option == &Option::THIRD_PERSON) {
@@ -437,6 +442,8 @@ public:
 			return debugScreenEnabled;
 		if (item == &Option::ACHIEVEMENTS)
 			return achievementsEnabled;
+		if (item == &Option::PE08_RECIPES)
+			return pe08RecipesEnabled;
 		if (item == &Option::JAVA_UI)
 			return javaUi;
 		return false;

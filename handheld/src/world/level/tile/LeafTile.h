@@ -210,7 +210,13 @@ public:
     }
 
 	int getTexture(int face, int data) {
-		if ((data & LEAF_TYPE_MASK) == 3) return 323;
+		if ((data & LEAF_TYPE_MASK) == 3) {
+			// Jungle leaves have their own cutout texture. Java Beta Fast uses
+			// the same opaque foliage tile as ordinary leaves, selected by
+			// setFancy(false), instead of that cutout texture.
+			if (Tile::useBetaVisuals() && !Tile::useBetaFancyGraphics()) return tex;
+			return 323;
+		}
 		if (Tile::useAlphaTextures()
 			&& (!Tile::useBetaVisuals() || allowSame))
 			return Tile::ALPHA_LEAVES_TEXTURE;

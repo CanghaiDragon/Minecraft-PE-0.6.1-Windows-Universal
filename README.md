@@ -2,7 +2,7 @@
 
 <div align="center"><a href="README_zh-CN.md">简体中文</a></div>
 
-This project is a Windows-focused continuation of the leaked Minecraft Pocket Edition 0.6.1 source code. It modernizes and maintains the game for Windows x86, x64 and ARM64, while adding input, rendering, world-generation and user-interface improvements.
+This project is a Windows-focused continuation of the leaked Minecraft Pocket Edition 0.6.1 source code. It modernizes and maintains the game for Windows x86, x64 and ARM64, while adding input, rendering, world-generation and user-interface improvements. Unlike many MCPE 0.6.1 modifications that bring features from newer Minecraft versions, this project takes a different approach: exploring Minecraft's earlier history by recreating legacy Java Edition world generation, without introducing any new blocks.
 
 If you are interested in the UWP build, please visit [Minecraft PE 0.6.1 UWP](https://github.com/CanghaiDragon/Minecraft-PE-0.6.1-UWP).
 
@@ -18,11 +18,11 @@ This project is intended for educational and preservation purposes only. Feel fr
 
 ![Gallery 3](docs/gallery3.png)
 
+![Gallery 4](docs/gallery4.png)
+
 ---
 
 <h2 align="center">Project status</h2>
-
-<div align="center">
 
 | Target        | Status                              | Build system  |
 | ------------- | ----------------------------------- | ------------- |
@@ -34,20 +34,6 @@ This project is intended for educational and preservation purposes only. Feel fr
 </div>
 
 The project is primarily developed and tested on Windows. Other platforms from the upstream projects are not official targets of this repository.
-
----
-
-<h2 align="center">Upstream projects and references</h2>
-
-In March 2026, the source code of Minecraft Pocket Edition v0.6.1 was leaked on the Internet. You can find it at [Minecraft PE Source Code](https://archive.org/details/Minecraftpesorucecode). This is the reason why several revisions of MCPE0.6.1 appears on github and other sites. This project is also a revision of the origin code. All the revisions **DO NOT** have direct authorization from Mojang.
-
-This project originated from [programmer1o1/MinecraftPE-v0.6.1](https://github.com/programmer1o1/MinecraftPE-v0.6.1), referred to below as **Project B**. Project B provides the main modernized source base and multi-platform porting work.
-
-Some Java Beta visual ideas and related implementation details were studied from [minecraft-pe-0.6.1-on-all](https://github.com/Minecraft-PE-0-6-1/minecraft-pe-0.6.1-on-all), referred to below as **Project A**.
-
-The Sky world and several visual behaviors were implemented with reference to Minecraft Java Edition Beta 1.7.3 source code using Mod Coder Pack 4.3. Alpha world is referenced to Java Edition Alpha 1.1.2_01 using Mode Coder Pack 1.6. These references do not imply official affiliation or authorization by Mojang.
-
-The main work of this project is assisted with the help of Codex.
 
 ---
 
@@ -67,23 +53,31 @@ The main work of this project is assisted with the help of Codex.
 
 The additional features below can be experienced after opening the corresponding settings in Options → Additional. If you wish to have an experience close to the original MCPE 0.6.1, you can leave those settings off.
 
-- More world type (Infinite, Sky and Alpha)
+* Additional world type (Infinite, Sky, Alpha and Indev)
 
-- Java Edition Beta visual effects
+* Java Edition Beta visual effects
 
-- Skin settings and skin import support
+* Skin settings and skin import support
 
-- Touch sneak option
+* Touch sneak option
 
-- Debug Function
+* Debug Function
 
-- Java Edition style UI
+* Java Edition style UI
+
+* Achievements
+
+The Debug function includes four features: a Java Edition-style debug screen (toggled with F3), Spectator mode, screenshots, and chat, which are not available in the original MCPE 0.6.1. Their corresponding controls are shown below.
 
 ![F3 debug screen](docs/F3.png)
 
 ![Debug](docs/debug.png)
 
+![Debug game](docs/debug_game.png)
+
 <div align="center">Debug Function</div>
+
+Details of the world types are shown below.
 
 ### Improvements
 
@@ -92,6 +86,7 @@ The additional features below can be experienced after opening the corresponding
 - Creative-mode running and "Spectator mode"
 - Improved block interaction and touchscreen controls
 - Render-distance and smooth-lighting options
+- The ability to join servers
 
 ![Touch gameplay](docs/touch_game.png)
 
@@ -101,14 +96,21 @@ The additional features below can be experienced after opening the corresponding
 
 ### Interface and customization
 
-- Welcome screen for choosing input mode, performance setting and GUI scale
+- Welcome screen for choosing language, input mode, performance setting and GUI scale
 - Adjustable GUI and D-pad sizes
+- Multilingual framework with Simplified Chinese already supported. (If you want your mother language to be supported, feel free to contact me via issue/discussion)
 
 ---
 
 <h2 align="center">World types</h2>
 
-**IMPORTANT**: Infinite, Sky and Alpha world have a level saving format different from both the original MCPE 0.6.1 and later MCPE infinite versions like 0.9. The UWP build adds the function of convert to PE 0.9+. Please use UWP version to convert your worlds to a original PE format. I **STRONGLY RECOMMEND** first open the converted world in a middle version (1.18 is tested and works well), as directly open it in 1.26 may cause compatibility issues. Meanwhile, classic finite worlds retain the original MCPE 0.6.1 save format. saves from 0.1-0.8 original PE are supported.
+### Compatibility
+
+Infinite, Sky and Alpha world have a level saving format different from both the original MCPE 0.6.1 and later MCPE infinite versions like 0.9. The UWP build adds the function of convert to PE 0.9+. If you want to open them in later MCPE/BE versions, please use UWP version to convert your worlds to a original PE format. I **STRONGLY RECOMMEND** first open the converted world in a middle version (1.18 is tested and works well), as directly open it in Bedrock 1.26.x may cause compatibility issues.
+
+This project remains based on MCPE 0.6.1, Saves from origin PE 0.1-0.6 can all be opened normally. Meanwhile, selected features from MCPE 0.7.x and 0.8.x are implemented primarily since v1.2, which means new blocks in PE 0.7-0.8 should also be supported.
+
+It should be noted that selected features from MCPE 0.7.x and 0.8.x are implemented primarily to improve compatibility with older multiplayer servers and imported worlds, rather than to expand the original single-player gameplay. This is a basic compatibility layer, **not a complete implementation of MCPE 0.8.x**. Some features, such as animal breeding, are intentionally not implemented. **Missing features from later versions should not be considered bugs.** Reporting or requesting such features does not imply that they will be implemented in future updates. Full MCPE 0.8.x compatibility is not a development goal of this project.
 
 ### Old (finite) world
 
@@ -126,7 +128,7 @@ Sky world is a floating-island world type based on the unused Sky dimension logi
 
 * Day-night cycle is kept in survival mode.
 
-* The lowest block of the floating island is around Y = 18, so in Java Edition, diamonds cannot spawn in Sky. Here, ores generate in the height range where blocks generate, so diamonds can be found. Rate of gold ores is also increased, easier for making nether reactor.
+* The lowest block of the floating island is around Y = 18, so in Java Edition, diamonds cannot spawn in Sky. Here, ores generate in the height range where blocks generate, so diamonds can be found.
 
 * To balance the difficulty, mobs only spawn when the light level is low enough and there is at least one block above along the Y axis, which means mobs do not spawn at night in open areas.
 
@@ -138,13 +140,23 @@ Sky world is a floating-island world type based on the unused Sky dimension logi
 
 ### Alpha World
 
-The world type based on Java Edition Alpha v1.1.2_01. Only the biome "Alpha" or "Winter" will generate to stimulate the situation of Java Edition early stage. Trees and grass blocks are in light green colors, separate from later Minecraft versions. Cave is enabled. There is a chance of 25% to enter the "Winter" world when creating a Alpha world.
+This world type is based on Java Edition Alpha v1.1.2_01. Each Alpha world uses a single biome, either Alpha or Winter, recreating the appearance of early Java Edition. Trees and grass blocks have a light green color, distinct from later Minecraft versions. Cave generation is enabled. When creating an Alpha world, there is a 25% chance of generating the special Winter variant.
 
 ![Alpha](docs/alpha.png)
 
 ![Alpha winter](docs/alpha_winter.png)
 
 <div align="center">Normal Alpha world and the special "Winter" Alpha world</div>
+
+### Indev world
+
+The Indev world recreates features from early Minecraft Java Edition Indev-20100223. It has four subtypes: island, floating, flat, and inland. Indev worlds use a 256×256 finite-world format, with terrain generation and the surrounding environment adapted from the original Java Edition Indev. The player spawns in a starting house made of wooden planks and stone. The Indev biome is used here, characterized by generating more sand instead of gravel. Like the Alpha world, it reproduces the light green appearance of trees and grass.
+
+As a hidden feature, there is a 25% chance of generating a world based on Java Edition Infdev 20100227 when creating an Indev world. This variant includes distinctive features such as obsidian walls and brick pyramids.
+
+![Indev](docs/indev.png)
+
+![Infdev](docs/infdev.png)
 
 ---
 
@@ -196,9 +208,11 @@ As UWP version with ARM32 support is implemented, this unfinished ARM32 win32 bu
 | E            | Open inventory              |
 | Ctrl         | Toggle run (Creative)       |
 | F            | Toggle Spectator (Creative) |
+| T            | Chat                        |
 | Q            | Drop item                   |
 | R            | Crafting (Survival)         |
 | F1           | Toggle hide HUD             |
+| F2           | Screenshot                  |
 | F3           | Toggle Debug Screen         |
 | F5           | Toggle third-person view    |
 | Escape       | Pause / back                |
@@ -212,17 +226,22 @@ As UWP version with ARM32 support is implemented, this unfinished ARM32 win32 bu
 - Vibrate on Destroy is not implemented on Windows win32.
 - Skin changes may require restarting the game.
 - ARM32 remains experimental and have performance and rendering compatibility issues.
-- Multiplayer for Infinite and Sky worlds is not currently supported.
 
 ---
 
-<h2 align="center">Future plans</h2>
+<h2 align="center">Upstream projects and references</h2>
 
-* Chinese localization
+In early 2026, the source code of Minecraft Pocket Edition v0.6.1 was leaked on the Internet. You can find it at [Minecraft PE Source Code](https://archive.org/details/Minecraftpesorucecode). This is the reason why several revisions of MCPE0.6.1 appear on GitHub and other sites. This project is also a revision of the original source code. **None** of the revisions is directly authorized by Mojang.
 
-* Possible achievement system
+This project originally forked from [programmer1o1/MinecraftPE-v0.6.1](https://github.com/programmer1o1/MinecraftPE-v0.6.1), also referred as **Project B**. Project B provides the main modernized source base and multi-platform porting work.
 
-* Multiplayer for Infinite/Sky world
+Some Java Beta visual ideas and related implementation details were studied from [minecraft-pe-0.6.1-on-all](https://github.com/Minecraft-PE-0-6-1/minecraft-pe-0.6.1-on-all), also referred as **Project A**.
+
+The Sky world and several visual behaviors were implemented with reference to Minecraft Java Edition Beta 1.7.3 source code using Mod Coder Pack 4.3. Alpha world is referenced to Java Edition Alpha 1.1.2_01 using Mod Coder Pack 1.6. The Indev and Infdev world generators are based on references from [RetroMCP-Java](https://github.com/MCPHackers/RetroMCP-Java). These references do not imply official affiliation or authorization by Mojang.
+
+Compatibility for PE 0.8 is referred to the decompiled code repository [MCPE-0.8.1](https://github.com/oldminecraftcommunity/MCPE-0.8.1).
+
+The main work of this project is assisted with the help of Codex.
 
 ---
 

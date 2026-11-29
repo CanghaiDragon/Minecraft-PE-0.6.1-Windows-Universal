@@ -118,11 +118,13 @@ public:
 	static bool betaFancyGraphics;
 	static void setBetaFancyGraphics(bool enabled) { betaFancyGraphics = enabled; }
 	static bool useBetaFancyGraphics() { return betaFancyGraphics; }
-	static const int ALPHA_GRASS_TOP_TEXTURE = 160;
-	static const int ALPHA_GRASS_BOTTOM_TEXTURE = 161;
-	static const int ALPHA_GRASS_SIDE_TEXTURE = 162;
-	static const int ALPHA_LEAVES_TEXTURE = 163;
-	static const int ALPHA_COBBLESTONE_TEXTURE = 164;
+	// Keep Alpha material textures in the unused atlas cells at the end so the
+	// legacy lapis ore texture at slot 160 remains intact.
+	static const int ALPHA_GRASS_TOP_TEXTURE = 480;
+	static const int ALPHA_GRASS_BOTTOM_TEXTURE = 481;
+	static const int ALPHA_GRASS_SIDE_TEXTURE = 482;
+	static const int ALPHA_LEAVES_TEXTURE = 483;
+	static const int ALPHA_COBBLESTONE_TEXTURE = 484;
 	static bool alphaTextures;
 	static void setAlphaTextures(bool enabled) { alphaTextures = enabled; }
 	static bool useAlphaTextures() { return alphaTextures; }

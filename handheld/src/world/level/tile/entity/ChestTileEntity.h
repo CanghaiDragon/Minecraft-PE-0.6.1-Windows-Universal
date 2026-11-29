@@ -24,9 +24,12 @@ public:
 	int getMaxStackSize() const;
 	std::string getName() const;
 
+	bool add(ItemInstance* item);
+	ItemInstance removeItem(int slot, int count);
+	void clearSlot(int slot);
+	void setItem(int slot, ItemInstance* item);
+
     ItemInstance* getItem(int slot);
-	//void setItem(int slot, ItemInstance* item);
-    //ItemInstance removeItem(int slot, int count);
     //ItemInstance removeItemNoUpdate(int slot);
 
 	bool shouldSave();
@@ -37,6 +40,10 @@ public:
 
     void clearCache();
     void checkNeighbors();
+	ChestTileEntity* getLargeChestPartner() const;
+	void setRemoteContainerSize(int size);
+	int getLocalContainerSize() const;
+	ItemInstance* getLocalItem(int slot);
 
     /*@Override*/
     void tick();
@@ -60,7 +67,10 @@ public:
 
 private:
 	static const int ItemsSize = 9*3;
+	ChestTileEntity* findCompatibleNeighbor() const;
+	ChestTileEntity* getContainerForSlot(int& slot) const;
 	int tickInterval;
+	int remoteContainerSize;
 };
 
 #endif /*NET_MINECRAFT_WORLD_LEVEL_TILE_ENTITY__ChestTileEntity_H__*/

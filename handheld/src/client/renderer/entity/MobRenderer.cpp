@@ -5,6 +5,7 @@
 #include "../../Minecraft.h"
 #include "../../model/Model.h"
 #include "../../../world/entity/Mob.h"
+#include "../../../world/entity/EntityTypes.h"
 #include "../../../util/Mth.h"
 
 MobRenderer::MobRenderer(Model* model, float shadow)
@@ -34,7 +35,11 @@ void MobRenderer::render(Entity* e, float x, float y, float z, float rot, float 
 	glDisable2(GL_CULL_FACE);
 
 	model->attackTime = getAttackAnim(mob, a);
-	model->riding = mob->ridingAt != NULL;
+	// Keep the normal standing pose for players inside minecarts. The player
+	// remains positioned at the cart floor, and the regular 1.8-block model
+	// fits within the requested two-block height.
+	model->riding = mob->ridingAt != NULL &&
+		!(mob->isPlayer() && mob->ridingAt->getEntityTypeId() == EntityTypes::IdMinecart);
 	model->young = mob->isBaby();
 
 	if (armor) {

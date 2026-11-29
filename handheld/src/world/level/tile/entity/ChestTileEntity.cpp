@@ -1,67 +1,217 @@
 #include "ChestTileEntity.h"
 #include "../ChestTile.h"
 #include "../../Level.h"
+#include "../../../Facing.h"
 #include "../../../entity/player/Player.h"
 #include "../../../../nbt/NbtIo.h"
 
 ChestTileEntity::ChestTileEntity()
 :	super(TileEntityType::Chest),
 	FillingContainer(ItemsSize, 0, ContainerType::CONTAINER, false),
-	tickInterval(0),
-	openCount(0),
-	openness(0), oOpenness(0),
 	hasCheckedNeighbors(false),
-	n(NULL), s(NULL), w(NULL), e(NULL)
+	n(NULL), e(NULL), w(NULL), s(NULL),
+	openness(0), oOpenness(0),
+	openCount(0),
+	tickInterval(0),
+	remoteContainerSize(ItemsSize)
 {
 	//rendererId = TR_CHEST_RENDERER;
 }
 
 int ChestTileEntity::getContainerSize() const
 {
+	if (clientSideOnly)
+		return remoteContainerSize;
+	return getLargeChestPartner() != NULL ? ItemsSize * 2 : ItemsSize;
+}
+
+ChestTileEntity* ChestTileEntity::findCompatibleNeighbor() const
+{
+	if (clientSideOnly || level == NULL)
+		return NULL;
+
+	static const int offsets[4][2] = {
+		{-1, 0}, {1, 0}, {0, -1}, {0, 1}
+	};
+	const int direction = level->getData(x, y, z);
+	ChestTileEntity* found = NULL;
+
+	for (int i = 0; i < 4; ++i) {
+		const int dx = offsets[i][0];
+		const int dz = offsets[i][1];
+		const int nx = x + dx;
+		const int nz = z + dz;
+		if (level->getTile(nx, y, nz) != Tile::chest->id)
+			continue;
+
+		TileEntity* neighbor = level->getTileEntity(nx, y, nz);
+		if (!TileEntity::isType(neighbor, TileEntityType::Chest))
+			continue;
+		if (level->getData(nx, y, nz) != direction)
+			continue;
+
+		// PE 0.8 pairs only chests sharing the same facing, along the axis
+		// perpendicular to that facing.
+		if ((dx == 0 && direction != Facing::WEST && direction != Facing::EAST) ||
+			(dz == 0 && direction != Facing::NORTH && direction != Facing::SOUTH))
+			continue;
+
+		if (found != NULL)
+			return NULL; // Ambiguous multi-chest layouts are not double chests.
+		found = (ChestTileEntity*)neighbor;
+	}
+
+	return found;
+}
+
+ChestTileEntity* ChestTileEntity::getLargeChestPartner() const
+{
+	ChestTileEntity* partner = findCompatibleNeighbor();
+	if (partner == NULL || partner->findCompatibleNeighbor() != this)
+		return NULL;
+	return partner;
+}
+
+ChestTileEntity* ChestTileEntity::getContainerForSlot(int& slot) const
+{
+	if (clientSideOnly) {
+		if (slot < 0 || slot >= remoteContainerSize)
+			return NULL;
+		return const_cast<ChestTileEntity*>(this);
+	}
+	if (slot < 0)
+		return NULL;
+
+	ChestTileEntity* partner = getLargeChestPartner();
+	if (partner == NULL)
+		return slot < ItemsSize ? const_cast<ChestTileEntity*>(this) : NULL;
+	if (slot >= ItemsSize * 2)
+		return NULL;
+
+	const bool thisIsFirstHalf = x < partner->x || (x == partner->x && z < partner->z);
+	if (slot >= ItemsSize) {
+		slot -= ItemsSize;
+		return thisIsFirstHalf ? partner : const_cast<ChestTileEntity*>(this);
+	}
+	return thisIsFirstHalf ? const_cast<ChestTileEntity*>(this) : partner;
+}
+
+void ChestTileEntity::setRemoteContainerSize(int size)
+{
+	if (!clientSideOnly)
+		return;
+
+	remoteContainerSize = size >= ItemsSize * 2 ? ItemsSize * 2 : ItemsSize;
+	numTotalSlots = remoteContainerSize;
+	items.resize(remoteContainerSize, NULL);
+}
+
+int ChestTileEntity::getLocalContainerSize() const
+{
 	return ItemsSize;
 }
 
-ItemInstance* ChestTileEntity::getItem( int slot )
+ItemInstance* ChestTileEntity::getLocalItem(int slot)
 {
+	if (slot < 0 || slot >= ItemsSize)
+		return NULL;
 	return items[slot];
 }
 
-/*
-ItemInstance ChestTileEntity::removeItem( int slot, int count )
+ItemInstance* ChestTileEntity::getItem(int slot)
 {
-	if (!items[slot].isNull()) {
-		if (items[slot].count <= count) {
-			ItemInstance item = items[slot];
-			items[slot].setNull();
-			this->setChanged();
-			return item;
-		} else {
-			ItemInstance i = items[slot].remove(count);
-			if (items[slot].count == 0) items[slot].setNull();
-			this->setChanged();
-			return i;
-		}
-	}
-	return ItemInstance();
+	int localSlot = slot;
+	ChestTileEntity* owner = getContainerForSlot(localSlot);
+	if (owner == NULL || localSlot < 0 || localSlot >= (int)owner->items.size())
+		return NULL;
+	return owner->items[localSlot];
 }
 
-ItemInstance ChestTileEntity::removeItemNoUpdate( int slot )
+bool ChestTileEntity::add(ItemInstance* item)
 {
-	if (!items[slot].isNull()) {
-		ItemInstance item = items[slot];
-		items[slot].setNull();
-		return item;
+	const int countBefore = item != NULL ? item->count : 0;
+	if (clientSideOnly || item == NULL || item->isNull()) {
+		const bool added = FillingContainer::add(item);
+		if (item != NULL && item->count != countBefore)
+			setChanged();
+		return added;
 	}
-	return ItemInstance();
+
+	ChestTileEntity* partner = getLargeChestPartner();
+	if (partner == NULL) {
+		const bool added = FillingContainer::add(item);
+		if (item->count != countBefore)
+			setChanged();
+		return added;
+	}
+
+	const bool thisIsFirstHalf = x < partner->x || (x == partner->x && z < partner->z);
+	ChestTileEntity* first = thisIsFirstHalf ? this : partner;
+	ChestTileEntity* second = thisIsFirstHalf ? partner : this;
+	bool added = first->FillingContainer::add(item);
+	if (item->count > 0)
+		added = second->FillingContainer::add(item) || added;
+	if (item->count != countBefore) {
+		first->setChanged();
+		second->setChanged();
+	}
+	return added;
 }
 
-void ChestTileEntity::setItem( int slot, ItemInstance* item )
+ItemInstance ChestTileEntity::removeItem(int slot, int count)
 {
-	items[slot] = item? *item : ItemInstance();
-	if (item != NULL && item->count > getMaxStackSize()) item->count = getMaxStackSize();
-	this->setChanged();
+	if (count <= 0)
+		return ItemInstance();
+
+	int localSlot = slot;
+	ChestTileEntity* owner = getContainerForSlot(localSlot);
+	if (owner == NULL)
+		return ItemInstance();
+
+	ItemInstance* current = owner->items[localSlot];
+	if (current == NULL || current->isNull())
+		return ItemInstance();
+
+	const int removedCount = count < current->count ? count : current->count;
+	ItemInstance removed(*current);
+	removed.count = removedCount;
+	if (removedCount >= current->count) {
+		owner->FillingContainer::clearSlot(localSlot);
+		owner->setChanged();
+	} else {
+		current->count -= removedCount;
+		owner->setChanged();
+	}
+	return removed;
 }
-*/
+
+void ChestTileEntity::clearSlot(int slot)
+{
+	int localSlot = slot;
+	ChestTileEntity* owner = getContainerForSlot(localSlot);
+	if (owner == NULL)
+		return;
+
+	ItemInstance* current = owner->items[localSlot];
+	const bool changed = current != NULL && !current->isNull();
+	owner->FillingContainer::clearSlot(localSlot);
+	if (changed)
+		owner->setChanged();
+}
+
+void ChestTileEntity::setItem(int slot, ItemInstance* item)
+{
+	int localSlot = slot;
+	ChestTileEntity* owner = getContainerForSlot(localSlot);
+	if (owner == NULL)
+		return;
+
+	owner->FillingContainer::setItem(localSlot, item);
+	ItemInstance* stored = owner->items[localSlot];
+	if (stored != NULL && stored->count > getMaxStackSize())
+		stored->count = getMaxStackSize();
+	owner->setChanged();
+}
 
 std::string ChestTileEntity::getName() const
 {
@@ -78,8 +228,9 @@ void ChestTileEntity::load( CompoundTag* base )
 {
 	super::load(base);
 
-	if (!base->contains("Items"))//, Tag::TAG_List)
+	if (!base->contains("Items")) {//, Tag::TAG_List)
 		return;
+	}
 
 	ListTag* inventoryList = base->getList("Items");
 	for (int i = 0; i < inventoryList->size(); i++) {

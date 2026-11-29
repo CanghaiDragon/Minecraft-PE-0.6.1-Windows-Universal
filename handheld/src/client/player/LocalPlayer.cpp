@@ -121,6 +121,11 @@ void LocalPlayer::calculateFlight(float xa, float ya, float za) {
     if (Keyboard::isKeyDown(minecraft->options.keyJump.key))  ya =  .2f * minecraft->options.flySpeed;
     if (Keyboard::isKeyDown(minecraft->options.keySneak.key)) ya = -.2f * minecraft->options.flySpeed;
 #endif
+	// Spectator mode uses noPhysics rather than abilities.flying, so its touch
+	// controls must feed this camera-flight path directly (yd is cleared before
+	// collision-free movement is applied).
+	if (minecraft->isSpectatorMode() && input != NULL && input->wantUp != input->wantDown)
+		ya = input->wantUp ? .2f * minecraft->options.flySpeed : -.2f * minecraft->options.flySpeed;
 
     flyX = 10 * smoothFlyX.getNewDeltaValue(xa, .35f * minecraft->options.sensitivity);
     flyY = 10 * smoothFlyY.getNewDeltaValue(ya, .35f * minecraft->options.sensitivity);

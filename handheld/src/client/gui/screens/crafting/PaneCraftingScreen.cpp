@@ -17,6 +17,8 @@
 #include "../../../../world/level/Level.h"
 #include "../../../../world/item/DyePowderItem.h"
 #include "../../../../world/item/crafting/Recipe.h"
+#include "../../../../network/RakNetInstance.h"
+#include "../../../../network/ServerSideNetworkHandler.h"
 
 static NinePatchLayer* guiPaneFrame = NULL;
 
@@ -52,12 +54,28 @@ static bool isBeta08Recipe(Recipe* recipe) {
 		|| id == Tile::litPumpkinCompat->id
 		|| id == Tile::ironBarsCompat->id
 		|| id == Tile::carpetCompat->id
-		|| id == Tile::netherReactor->id
 		|| id == Tile::melon->id
 		|| id == Item::seeds_melon->id
 		|| id == Item::cake->id
 		|| id == Item::minecart->id
 		|| id == Item::bucket_empty->id;
+}
+
+static bool isMultiplayerWorld(Minecraft* minecraft) {
+	if (!minecraft || !minecraft->level || !minecraft->isOnline())
+		return false;
+
+	// A remote client gets a client-side level. A local host also runs an
+	// embedded server in ordinary singleplayer, so only count it as multiplayer
+	// when another player joined or the host explicitly opened the server.
+	if (minecraft->isOnlineClient() || minecraft->level->players.size() > 1)
+		return true;
+
+	if (!minecraft->raknetInstance || !minecraft->raknetInstance->isServer())
+		return false;
+	ServerSideNetworkHandler* server =
+		static_cast<ServerSideNetworkHandler*>(minecraft->netCallback);
+	return server->allowsIncomingConnections();
 }
 
 class CategoryButton: public ImageButton {
@@ -101,7 +119,8 @@ PaneCraftingScreen::PaneCraftingScreen(int craftingSize)
 	guiBackground(NULL),
 	guiSlotCategory(NULL),
 	guiSlotCategorySelected(NULL),
-	numCategories(5)
+	numCategories(5),
+	showBeta08Recipes(false)
 {
 	for (int i = 0; i < numCategories; ++i) {
 		// The fifth tab is reserved for the isolated 0.7/0.8 recipe set.
@@ -151,6 +170,20 @@ void PaneCraftingScreen::init() {
 	guiSlotCategory = builder.createSymmetrical(IntRectangle(8, 32, 8, 8), 2, 2);
 	guiSlotCategorySelected = builder.createSymmetrical(IntRectangle(0, 32, 8, 8), 2, 2);
 
+	// Workbench screens use four original categories by default. The fifth
+	// category is an explicit opt-in for PE 0.7/0.8 recipes.
+	if (numCategories > 1) {
+		showBeta08Recipes = minecraft->options.pe08RecipesEnabled
+			&& isMultiplayerWorld(minecraft);
+		numCategories = showBeta08Recipes ? 5 : 4;
+		categoryBitmasks.clear();
+		categoryIcons.clear();
+		for (int i = 0; i < numCategories; ++i) {
+			categoryBitmasks.push_back(i < 4 ? (1 << i) : 0);
+			categoryIcons.push_back(i);
+		}
+	}
+
 	initCategories();
 }
 
@@ -185,10 +218,11 @@ void PaneCraftingScreen::initCategories() {
 
 void PaneCraftingScreen::setupPositions() {
 	// Left  - Categories
-	// Keep the original four category tabs at half their former size.
-	const int buttonHeight = Mth::Max(1, numCategories > 1
-		? ((height - 16) / 4) / 2
-		: (height - 16) / 4);
+	// Use the compact tabs only when the optional fifth PE 0.7/0.8 category is
+	// present. With it disabled, restore the original four large category icons.
+	const int originalButtonHeight = (height - 16) / 4;
+	const int buttonHeight = Mth::Max(1,
+		showBeta08Recipes ? originalButtonHeight / 2 : originalButtonHeight);
 	for (unsigned c = 0; c < _categoryButtons.size(); ++c) {
 		ImageButton* button = _categoryButtons[c];
 		button->x = (int)BorderPixels;
@@ -424,6 +458,10 @@ void PaneCraftingScreen::recheckRecipes() {
 
 void PaneCraftingScreen::addItem( Recipe* recipe )
 {
+	const bool beta08Recipe = isBeta08Recipe(recipe);
+	if (beta08Recipe && !showBeta08Recipes)
+		return;
+
 	ItemInstance instance = recipe->getResultItem();
 	Item* item = instance.getItem();
 	CItem* ci = new CItem(instance, recipe, instance.getName());//item->getDescriptionId());
@@ -432,7 +470,7 @@ void PaneCraftingScreen::addItem( Recipe* recipe )
 	if (item->id == Item::dye_powder->id)
 		ci->sortText = "ZDye " + ci->text;
 	_items.push_back(ci);
-	if (_categories.size() > 4 && isBeta08Recipe(recipe)) {
+	if (_categories.size() > 4 && beta08Recipe) {
 		_categories[4].push_back(ci);
 		return;
 	}
@@ -456,7 +494,7 @@ void PaneCraftingScreen::onItemSelected(const ItemPane* forPane, int itemIndexIn
 void PaneCraftingScreen::onItemSelected(int buttonIndex, CItem* item) {
 	currentItem = item;
 	currentItemDesc = buttonIndex == 4
-		? "Beta: 0.7 & 0.8 recipes. Not guaranteed to be stable."
+		? I18n::get("crafting.debugRecipes.description")
 		: I18n::getDescriptionString(currentItem->item);
 
 	if (buttonIndex != currentCategory) {

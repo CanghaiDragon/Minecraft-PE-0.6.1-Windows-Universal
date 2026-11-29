@@ -1,12 +1,10 @@
 #include "LevelData.h"
+#include "../../../util/Random.h"
 
-static int getConfiguredWorldType(const LevelSettings& settings)
+static Random& getHiddenWorldModeRandom()
 {
-	if (settings.shouldResolveIndevInfdev() &&
-		settings.getWorldType() == WorldType::Indev &&
-		WorldType::isIndevInfdev(settings.getSeed()))
-		return WorldType::EarlyInfdev;
-	return settings.getWorldType();
+	static Random random;
+	return random;
 }
 
 LevelData::LevelData()
@@ -25,6 +23,7 @@ LevelData::LevelData()
 	worldType(WorldType::Old),
 	indevType(IndevType::Inland),
 	biomeMapping(BiomeMapping::None),
+	alphaWinterMode(false),
 	alphaWinterDiscoveryPending(false),
 	infdevDiscoveryPending(false),
 	loadedPlayerTag(NULL)
@@ -36,18 +35,16 @@ LevelData::LevelData()
 LevelData::LevelData( const LevelSettings& settings, const std::string& levelName, int generatorVersion /*= -1*/ )
 :	seed(settings.getSeed()),
 	gameType(settings.getGameType()),
-	worldType(getConfiguredWorldType(settings)),
+	worldType(settings.getWorldType()),
 	indevType(settings.getIndevType()),
 	biomeMapping(BiomeMapping::None),
-	alphaWinterDiscoveryPending(settings.getWorldType() == WorldType::Alpha &&
-		WorldType::isAlphaWinter(settings.getSeed())),
-	infdevDiscoveryPending(settings.shouldResolveIndevInfdev() &&
-		settings.getWorldType() == WorldType::Indev &&
-		WorldType::isIndevInfdev(settings.getSeed())),
+	alphaWinterMode(false),
+	alphaWinterDiscoveryPending(false),
+	infdevDiscoveryPending(false),
 	levelName(levelName),
-	xSpawn((getConfiguredWorldType(settings) == WorldType::Infinite || getConfiguredWorldType(settings) == WorldType::Sky || getConfiguredWorldType(settings) == WorldType::Alpha || getConfiguredWorldType(settings) == WorldType::EarlyInfdev) ? 0 : 128),
+	xSpawn(128),
 	ySpawn(64),
-	zSpawn((getConfiguredWorldType(settings) == WorldType::Infinite || getConfiguredWorldType(settings) == WorldType::Sky || getConfiguredWorldType(settings) == WorldType::Alpha || getConfiguredWorldType(settings) == WorldType::EarlyInfdev) ? 0 : 128),
+	zSpawn(128),
 	lastPlayed(0),
 	time(0),
 	dimension(Dimension::NORMAL),
@@ -55,6 +52,24 @@ LevelData::LevelData( const LevelSettings& settings, const std::string& levelNam
 	loadedPlayerTag(NULL)
 {
 	//LOGI("ctor 2: %p\n", this);
+
+	if (settings.shouldResolveIndevInfdev() &&
+		settings.getWorldType() == WorldType::Indev &&
+		getHiddenWorldModeRandom().nextInt(4) == 0) {
+		worldType = WorldType::EarlyInfdev;
+		infdevDiscoveryPending = true;
+	}
+
+	if (settings.getWorldType() == WorldType::Alpha) {
+		alphaWinterMode = getHiddenWorldModeRandom().nextInt(4) == 0;
+		alphaWinterDiscoveryPending = alphaWinterMode;
+	}
+
+	if (worldType == WorldType::Infinite || worldType == WorldType::Sky ||
+		worldType == WorldType::Alpha || worldType == WorldType::EarlyInfdev) {
+		xSpawn = 0;
+		zSpawn = 0;
+	}
 
 	if (generatorVersion < 0)
 		generatorVersion = SharedConstants::GeneratorVersion;
@@ -87,6 +102,7 @@ LevelData::LevelData( const LevelData& rhs )
 	playerDataVersion(rhs.playerDataVersion),
 	generatorVersion(rhs.generatorVersion),
 	spawnMobs(rhs.spawnMobs),
+	alphaWinterMode(rhs.alphaWinterMode),
 	alphaWinterDiscoveryPending(rhs.alphaWinterDiscoveryPending),
 	infdevDiscoveryPending(rhs.infdevDiscoveryPending),
 	loadedPlayerTag(NULL),
@@ -114,6 +130,7 @@ LevelData& LevelData::operator=( const LevelData& rhs )
 		time		= rhs.time;
 		dimension	= rhs.dimension;
 		spawnMobs	= rhs.spawnMobs;
+		alphaWinterMode = rhs.alphaWinterMode;
 		alphaWinterDiscoveryPending = rhs.alphaWinterDiscoveryPending;
 		infdevDiscoveryPending = rhs.infdevDiscoveryPending;
 		playerData  = rhs.playerData;
@@ -206,6 +223,7 @@ void LevelData::setTagData( CompoundTag* tag, CompoundTag* playerTag )
 	tag->putInt("IndevType", indevType);
 	tag->putInt("BiomeMapping", biomeMapping);
 	tag->putBoolean("AlphaWinterDiscoveryPending", alphaWinterDiscoveryPending);
+	tag->putBoolean("AlphaWinterMode", alphaWinterMode);
 	tag->putBoolean("InfdevDiscoveryPending", infdevDiscoveryPending);
 
 	if (playerTag != NULL) {
@@ -233,6 +251,9 @@ void LevelData::getTagData( const CompoundTag* tag )
 		? tag->getInt("BiomeMapping") : BiomeMapping::None;
 	alphaWinterDiscoveryPending = tag->contains("AlphaWinterDiscoveryPending", Tag::TAG_Byte) &&
 		tag->getBoolean("AlphaWinterDiscoveryPending");
+	alphaWinterMode = tag->contains("AlphaWinterMode", Tag::TAG_Byte)
+		? tag->getBoolean("AlphaWinterMode")
+		: (worldType == WorldType::Alpha && WorldType::isAlphaWinter(seed));
 	infdevDiscoveryPending = tag->contains("InfdevDiscoveryPending", Tag::TAG_Byte) &&
 		tag->getBoolean("InfdevDiscoveryPending");
 
@@ -421,6 +442,11 @@ bool LevelData::takeInfdevDiscoveryMessage()
 	if (!infdevDiscoveryPending) return false;
 	infdevDiscoveryPending = false;
 	return true;
+}
+
+bool LevelData::isAlphaWinterMode() const
+{
+	return alphaWinterMode;
 }
 
 int LevelData::getWorldType() const

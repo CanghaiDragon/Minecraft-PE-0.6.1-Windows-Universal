@@ -907,6 +907,9 @@ void ClientSideNetworkHandler::handle(const RakNet::RakNetGUID& source, Containe
 	if (packet->type == ContainerType::CONTAINER) {
 		ChestTileEntity* te = new ChestTileEntity();
 		te->clientSideOnly = true;
+		// The remote chest tile entity is only a UI mirror. Match the slot count
+		// announced by the server so a paired chest can display all 54 slots.
+		te->setRemoteContainerSize(packet->size);
 		#if defined(_DEBUG)
 		LOGI("[CONTAINER_OPEN] side=client direction=receive id=%d chest=%p\n",
 			packet->containerId, (void*)te);

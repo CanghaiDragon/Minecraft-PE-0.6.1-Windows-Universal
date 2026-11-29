@@ -446,19 +446,7 @@ public:
 	}
 
 	std::string getDateString(int s) {
-        if (!_isInited) return "";
-        if (!_methodGetDateString) return "";
-
-        JVMAttacher ta(_vm);
-        JNIEnv* env = ta.getEnv();
-
-        std::string out;
-        jstring dateString = (jstring)env->CallObjectMethod(instance, _methodGetDateString, s);
-        const char* str = env->GetStringUTFChars(dateString, NULL);
-        if (str)
-            out = str;
-        env->ReleaseStringUTFChars(dateString, str);
-        return out;
+		return getLocalDateTimeString(s);
     }
 
 	std::string getPlatformStringVar(int s) {

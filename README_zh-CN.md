@@ -2,7 +2,7 @@
 
 <div align="center"><a href="README.md">English</a></div>
 
-本项目是基于泄露的 Minecraft Pocket Edition 0.6.1 源代码开发的、以 Windows 为主要目标平台的延续项目。项目对游戏进行了现代化维护，使其支持 Windows x86、x64 和 ARM64，同时加入了输入、渲染、世界生成和用户界面等方面的改进。
+本项目是基于泄露的 Minecraft Pocket Edition 0.6.1 源代码开发的、以 Windows 为主要目标平台的延续项目。项目对游戏进行了现代化维护，使其支持 Windows x86、x64 和 ARM64，同时加入了输入、渲染、世界生成和用户界面等方面的改进。与许多将后续版本内容加入 MCPE 0.6.1 的修改项目不同，本项目选择了另一条路线：不引入任何新方块，而是通过重现早期 Java 版的世界生成机制，探索 Minecraft 更早期的历史。
 
 如果你对 UWP 版本感兴趣，请访问 [Minecraft PE 0.6.1 UWP](https://github.com/CanghaiDragon/Minecraft-PE-0.6.1-UWP)。
 
@@ -18,11 +18,11 @@
 
 ![截图 3](docs/gallery3.png)
 
+![截图 4](docs/gallery4.png)
+
 ---
 
 <h2 align="center">项目状态</h2>
-
-<div align="center">
 
 | 目标平台          | 状态          | 构建系统          |
 | ------------- | ----------- | ------------- |
@@ -34,20 +34,6 @@
 </div>
 
 本项目主要面向 Windows 进行开发和测试。上游项目支持的其他平台并非本仓库的正式目标平台。
-
----
-
-<h2 align="center">上游项目与参考资料</h2>
-
-2026 年 3 月，Minecraft Pocket Edition v0.6.1 的源代码在互联网上泄露，可在 [Minecraft PE Source Code](https://archive.org/details/Minecraftpesorucecode) 找到。这也是 GitHub 等网站上出现多个 MCPE 0.6.1 修改版本的原因。本项目同样基于原始代码进行修改。所有这些修改版本均**未获得 Mojang 的直接授权**。
-
-本项目源自 [programmer1o1/MinecraftPE-v0.6.1](https://github.com/programmer1o1/MinecraftPE-v0.6.1)，下文称为 **Project B**。Project B 提供了主要的现代化源码基础以及多平台移植工作。
-
-部分 Java Beta 视觉效果的思路和相关实现参考了 [minecraft-pe-0.6.1-on-all](https://github.com/Minecraft-PE-0-6-1/minecraft-pe-0.6.1-on-all)，下文称为 **Project A**。
-
-天域世界及部分视觉效果参考了通过 Mod Coder Pack 4.3 处理的 Minecraft Java Edition Beta 1.7.3 源代码。Alpha 世界参考了通过 Mod Coder Pack 1.6 处理的 Java Edition Alpha 1.1.2_01 源代码。这些参考不代表本项目与 Mojang 存在官方关联或获得其授权。
-
-本项目的主要开发工作在 Codex 的协助下完成。
 
 ---
 
@@ -63,22 +49,29 @@
 
 <div align="center">运行结束后的下界反应堆塔</div>
 
-### 新增游戏功能
+### 额外游戏功能
 
 以下功能可以在 Options（选项）→ Additional（附加设置）中开启。如果希望获得接近原版 MCPE 0.6.1 的游戏体验，可以保持相应选项关闭。
 
-- 更多世界类型（Infinite 无限世界、Sky 天域世界和 Alpha 世界）
+- 更多世界类型（Infinite 无限世界、Sky 天域世界、Alpha 世界和 Indev 世界）
 - Java Edition Beta 风格视觉效果
 - 皮肤设置和皮肤导入支持
 - 触摸屏潜行选项
-- F3 调试界面
+- 调试功能
 - Java Edition 风格 UI
+- 成就系统
+
+调试功能包括四项内容：Java Edition 风格的调试界面（通过 F3 切换）、旁观模式、截图以及聊天功能。这些功能在原版 MCPE 0.6.1 中并不存在。对应的操作入口如下图所示。
 
 ![F3 调试界面](docs/F3.png)
 
 ![Debug](docs/debug_cn.png)
 
-<div align="center">F3 调试界面</div>
+![游戏内调试功能](docs/debug_game_cn.png)
+
+<div align="center">调试功能</div>
+
+各世界类型的详细介绍见下文。
 
 ### 改进
 
@@ -87,6 +80,7 @@
 - 创造模式奔跑和“旁观模式”
 - 改进方块交互和触摸屏操作
 - 可调整渲染距离和平滑光照
+- 支持加入服务器
 
 ![触摸输入模式游戏画面](docs/touch_game.png)
 
@@ -96,14 +90,21 @@
 
 ### 界面与自定义
 
-- 欢迎界面，可选择输入模式、性能设置和 GUI 缩放
+- 欢迎界面，可选择语言、输入模式、性能设置和 GUI 缩放
 - 可调整 GUI 和虚拟方向键大小
+- 多语言支持框架，现已支持简体中文。
 
 ---
 
 <h2 align="center">世界类型</h2>
 
-**重要提醒：** Infinite（无限）、Sky（天域）和 Alpha 世界采用的存档格式既不同于原版 MCPE 0.6.1，也不同于 MCPE 0.9 等后续版本的无限世界。目前在UWP版本中已经集成了转换至原版0.9+的工具，请使用UWP版转换存档。请务必**在转换后用一个中间版本（已验证1.18效果较好）先打开存档**，因为直接将转换后存档用1.26打开可能出现兼容性问题。与此同时，经典有限世界保留原版 MCPE 0.6.1 存档格式，并支持导入原版 PE 0.1–0.8 的存档。
+### 兼容性
+
+Infinite（无限）、Sky（天域）和 Alpha 世界采用的存档格式既不同于原版 MCPE 0.6.1，也不同于 MCPE 0.9 等后续版本的无限世界。UWP 版本已集成转换至 PE 0.9+ 的功能。如果希望在后续 MCPE/BE 版本中打开这些世界，请使用 UWP 版本将存档转换为原版 PE 格式。我**强烈建议**先用一个中间版本打开转换后的存档（已验证 1.18 效果较好），因为直接使用 Bedrock 1.26.x 打开可能出现兼容性问题。
+
+本项目仍以 MCPE 0.6.1 为基础，原版 PE 0.1–0.6 的存档均可正常打开。同时，自 v1.2 起，本项目加入了 MCPE 0.7.x 和 0.8.x 的部分特性，因此也应支持 PE 0.7–0.8 中新增的方块。
+
+需要注意的是，加入 MCPE 0.7.x 和 0.8.x 的部分特性主要是为了改善与早期多人游戏服务器及导入世界的兼容性，而非扩展原版单人游戏玩法。这仅是一层基础兼容机制，**并非对 MCPE 0.8.x 的完整实现**。部分特性（如动物繁殖）有意不予实现。**后续版本特性的缺失不应被视为 Bug。** 反馈或请求此类特性并不意味着它们会在未来的更新中实现。完整兼容 MCPE 0.8.x 并非本项目的开发目标。
 
 ### Old（有限）世界
 
@@ -125,7 +126,7 @@
 
 - 四种动物均可生成，而非只有鸡可以生成。鸡相较其他三种动物仍拥有更高的生成概率。
 - 生存模式中保留昼夜循环。
-- 浮岛最低的方块大约位于 Y = 18，因此在 Java 版原始 Sky 世界中钻石无法生成。本项目调整了矿石生成高度，使矿石可以在实际存在方块的高度范围内生成，因此可以找到钻石。金矿石的生成率也有所提高，更容易建造下界反应堆。
+- 浮岛最低的方块大约位于 Y = 18，因此在 Java 版原始 Sky 世界中钻石无法生成。本项目调整了矿石生成高度，使矿石可以在实际存在方块的高度范围内生成，因此可以找到钻石。
 - 为平衡难度，敌对生物只有在光照足够低，并且 Y 轴上方至少存在一个方块时才会生成。这意味着夜间的露天区域不会生成敌对生物。
 
 ![Java Beta 视觉效果下的天域](docs/beta_sky.png)
@@ -143,6 +144,16 @@
 ![Alpha 冬季世界](docs/alpha_winter.png)
 
 <div align="center">普通 Alpha 世界与特殊的“Winter”冬季世界</div>
+
+### Indev 世界
+
+Indev 世界重现了早期 Minecraft Java Edition Indev-20100223 的特色。它有四种子类型：Island（岛屿）、Floating（浮岛）、Flat（平坦）和 Inland（内陆）。Indev 世界使用 256×256 的有限世界格式，地形生成与世界外围环境均参考原版 Java Edition Indev。玩家会出生在一座由木板和石头建成的初始小屋中。世界使用 Indev 生物群系，其特点之一是生成更多沙子而非砂砾。与 Alpha 世界类似，树叶和草方块也呈现浅绿色。
+
+作为彩蛋，创建 Indev 世界时，有 25% 的概率生成基于 Java Edition Infdev 20100227 的世界变体。该变体包含黑曜石墙、砖块金字塔等独特特征。
+
+![Indev 世界](docs/indev.png)
+
+![Infdev 世界](docs/infdev.png)
 
 ---
 
@@ -194,9 +205,11 @@
 | E          | 打开物品栏          |
 | Ctrl       | 切换奔跑状态（仅限创造模式） |
 | F          | 切换旁观模式（仅限创造模式） |
+| T          | 聊天             |
 | Q          | 丢弃物品           |
 | R          | 打开合成界面（仅限生存模式） |
 | F1         | 切换 HUD 显示/隐藏   |
+| F2         | 截图             |
 | F3         | 切换调试界面         |
 | F5         | 切换第三人称视角       |
 | Escape     | 暂停 / 返回        |
@@ -205,18 +218,25 @@
 
 <h2 align="center">已知限制</h2>
 
-- Windows Win32 版本无法实现”Vibrate on Destroy“（破坏时振动）。
+- Windows Win32 版本未实现“Vibrate on Destroy”（破坏时振动）功能。
 - 更换皮肤后可能需要重新启动游戏才能生效。
 - ARM32 属于实验性版本，存在性能和渲染兼容性问题。
-- 目前不支持 Infinite 和 Sky 世界的多人联机。
 
 ---
 
-<h2 align="center">未来计划</h2>
+<h2 align="center">上游项目与参考资料</h2>
 
-- 中文支持
-- 可能加入成就系统
-- Infinite/Sky 世界多人联机
+2026 年初，Minecraft Pocket Edition v0.6.1 的源代码在互联网上泄露，可在 [Minecraft PE Source Code](https://archive.org/details/Minecraftpesorucecode) 找到。这也是 GitHub 等网站上出现多个 MCPE 0.6.1 修改版本的原因。本项目同样基于原始代码进行修改。所有这些修改版本均**未获得 Mojang 的直接授权**。
+
+本项目源自 [programmer1o1/MinecraftPE-v0.6.1](https://github.com/programmer1o1/MinecraftPE-v0.6.1)，下文称为 **Project B**。Project B 提供了主要的现代化源码基础以及多平台移植工作。
+
+部分 Java Beta 视觉效果的思路和相关实现参考了 [minecraft-pe-0.6.1-on-all](https://github.com/Minecraft-PE-0-6-1/minecraft-pe-0.6.1-on-all)，下文称为 **Project A**。
+
+天域世界及部分视觉效果参考了通过 Mod Coder Pack 4.3 处理的 Minecraft Java Edition Beta 1.7.3 源代码。Alpha 世界参考了通过 Mod Coder Pack 1.6 处理的 Java Edition Alpha 1.1.2_01 源代码。Indev 和 Infdev 世界生成器参考了 [RetroMCP-Java](https://github.com/MCPHackers/RetroMCP-Java)。这些参考不代表本项目与 Mojang 存在官方关联或获得其授权。
+
+PE 0.8 兼容性的实现参考了反编译代码仓库 [MCPE-0.8.1](https://github.com/oldminecraftcommunity/MCPE-0.8.1)。
+
+本项目的主要开发工作在 Codex 的协助下完成。
 
 ---
 

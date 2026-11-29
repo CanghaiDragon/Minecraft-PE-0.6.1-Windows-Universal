@@ -57,6 +57,10 @@ public:
 	void init();
 	void setSize(int width, int height);
 	void reloadOptions();
+	void requestDebugScreenshot() {
+		if (options.debugScreenEnabled && level != NULL && player != NULL && !screen)
+			_debugScreenshotRequested = true;
+	}
 	void requestOptionsReset() { _optionsResetRequested = true; }
 	bool consumeOptionsResetRequest() {
 		const bool requested = _optionsResetRequested;

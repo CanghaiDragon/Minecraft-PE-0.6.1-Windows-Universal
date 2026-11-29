@@ -5,6 +5,7 @@
 #include "platform/log.h"
 #include "client/renderer/gles.h"
 #include "world/level/storage/FolderMethods.h"
+#include "platform/time.h"
 #include <png.h>
 #include <cmath>
 #include <fstream>
@@ -206,9 +207,7 @@ public:
     }
 
     std::string getDateString(int s) {
-        std::stringstream ss;
-		ss << s << " s (UTC)";
-		return ss.str();
+		return getLocalDateTimeString(s);
 	}
 
 	virtual int checkLicense() {

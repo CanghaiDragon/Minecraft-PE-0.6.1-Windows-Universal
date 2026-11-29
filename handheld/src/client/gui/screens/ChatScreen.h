@@ -4,6 +4,7 @@
 #include "../Screen.h"
 #include "../components/Button.h"
 #include "../components/TextBox.h"
+#include <string>
 
 class ChatScreen: public Screen
 {
@@ -18,6 +19,14 @@ public:
 	void render(int xm, int ym, float a);
 	void buttonClicked(Button* button);
 	void keyPressed(int eventKey);
+	bool isMessageInputFocused() const;
+	const std::string& messageText() const;
+	void setMessageText(const std::string& text);
+	void appendImeText(const std::string& text);
+	void setImeCompositionText(const std::string& text);
+	void commitImeText(const std::string& text);
+	void cancelImeComposition();
+	void getImeCompositionPosition(int& x, int& y) const;
 	bool handleBackEvent(bool isDown);
 	bool isPauseScreen();
 	bool isInGameScreen();
@@ -28,6 +37,8 @@ private:
 	Button* bCancel;
 	Button* bSend;
 	TextBox messageBox;
+	std::string imeCommittedText;
+	bool imeCompositionActive;
 };
 
 #endif /*NET_MINECRAFT_CLIENT_GUI_SCREENS__ChatScreen_H__*/

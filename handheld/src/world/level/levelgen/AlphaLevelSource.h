@@ -24,6 +24,7 @@ public:
 
 	AlphaLevelSource(Level* level, long seed, bool spawnMobs);
 	virtual ~AlphaLevelSource();
+	void setIndevType(int type);
 
 	virtual bool hasChunk(int x, int z);
 	virtual LevelChunk* create(int x, int z);
@@ -42,6 +43,7 @@ private:
 
 	Level* level;
 	bool spawnMobs;
+	int indevType;
 	Random random;
 
 	PerlinNoise lperlinNoise1;

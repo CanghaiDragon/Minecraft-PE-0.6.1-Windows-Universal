@@ -73,6 +73,7 @@ public:
 	void		setSpawnMobs(bool doSpawn);
 	bool		takeAlphaWinterDiscoveryMessage();
 	bool		takeInfdevDiscoveryMessage();
+	bool		isAlphaWinterMode() const;
 	int			getWorldType() const;
 	void		setWorldType(int type);
 	int			getIndevType() const;
@@ -98,6 +99,7 @@ private:
 	int gameType;
 	int storageVersion;
 	bool spawnMobs;
+	bool alphaWinterMode;
 	bool alphaWinterDiscoveryPending;
 	bool infdevDiscoveryPending;
 	int worldType;

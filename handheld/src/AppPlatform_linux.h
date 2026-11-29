@@ -3,6 +3,7 @@
 
 #include "AppPlatform.h"
 #include "platform/log.h"
+#include "platform/time.h"
 #include <fstream>
 #include <sstream>
 #include <png.h>
@@ -95,9 +96,7 @@ public:
 
     std::string getDateString(int s)
     {
-        std::stringstream ss;
-        ss << s << " s (UTC)";
-        return ss.str();
+        return getLocalDateTimeString(s);
     }
 };
 

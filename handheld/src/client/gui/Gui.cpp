@@ -795,6 +795,23 @@ void Gui::renderOnSelectItemNameText( const int screenWidth, Font* font, int ySl
 	}
 }
 
+static bool isSlashCommandMessage(const std::string& message)
+{
+	std::string::size_type start = 0;
+	while (start < message.length()) {
+		if (message[start] == '/')
+			return true;
+
+		// Multiplayer chat is stored as "player name: message", so the
+		// slash can follow one or more sender prefixes instead of byte zero.
+		const std::string::size_type senderSeparator = message.find(": ", start);
+		if (senderSeparator == std::string::npos)
+			return false;
+		start = senderSeparator + 2;
+	}
+	return false;
+}
+
 void Gui::renderChatMessages( const int screenHeight, unsigned int max, bool isChatting, Font* font ) {
 	//        if (minecraft.screen instanceof ChatScreen) {
 	//            max = 20;
@@ -828,7 +845,10 @@ void Gui::renderChatMessages( const int screenHeight, unsigned int max, bool isC
 				this->fill(x, y - 1, x + MAX_MESSAGE_WIDTH, y + 8, (alpha / 2) << 24);
 				glEnable(GL_BLEND);
 
-				font->drawShadow(msg, x, y, 0xffffff + (alpha << 24));
+				const unsigned int textColor = isSlashCommandMessage(msg)
+					? 0x7f7f7f : 0xffffff;
+				font->drawShadow(msg, x, y,
+					textColor | (static_cast<unsigned int>(alpha) << 24));
 			}
 		}
 	}

@@ -95,7 +95,7 @@ void StartMenuScreen::init()
 	copyright = "\xC2\xA9" "Mojang AB";//. Do not distribute!";
 	githubUrl = "https://github.com/CanghaiDragon/Minecraft-PE-0.6.1-Windows-Universal/tree/master";
 	githubLabel = I18n::get("menu.githubRepository");
-	buildInfo = std::string("Windows Universal v1.1.1 build ") + getBuildArchitecture();
+	buildInfo = std::string("Windows Universal v1.2 build ") + getBuildArchitecture();
 
 	#ifdef PRE_ANDROID23
 		std::string versionString = Common::getGameVersionString("j");

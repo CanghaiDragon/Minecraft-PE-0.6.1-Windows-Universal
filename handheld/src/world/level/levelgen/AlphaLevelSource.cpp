@@ -2,6 +2,7 @@
 
 #include "feature/FeatureInclude.h"
 #include "../Level.h"
+#include "../LevelSettings.h"
 #include "../MobSpawner.h"
 #include "../biome/Biome.h"
 #include "../biome/BiomeSource.h"
@@ -94,6 +95,7 @@ struct AlphaGenerationState {
 AlphaLevelSource::AlphaLevelSource(Level* level, long seed, bool spawnMobs)
 :	level(level),
 	spawnMobs(spawnMobs),
+	indevType(-1),
 	random(seed),
 	lperlinNoise1(&random, 16),
 	lperlinNoise2(&random, 16),
@@ -107,6 +109,10 @@ AlphaLevelSource::AlphaLevelSource(Level* level, long seed, bool spawnMobs)
 }
 
 AlphaLevelSource::~AlphaLevelSource() {
+}
+
+void AlphaLevelSource::setIndevType(int type) {
+	indevType = type;
 }
 
 void AlphaLevelSource::prepareHeights(int xOffs, int zOffs, unsigned char* blocks) {
@@ -374,6 +380,17 @@ void AlphaLevelSource::postProcess(ChunkSource* parent, int xt, int zt) {
 			xo + populationRandom.nextInt(16), populationRandom.nextInt(128),
 			zo + populationRandom.nextInt(16));
 
+	const bool indevPopulation = indevType >= IndevType::Inland &&
+		indevType <= IndevType::Flat;
+	const bool floatingIndev = indevPopulation && indevType == IndevType::Floating;
+	// Indev terrain ends at Y=63. OreFeature raises each start by up to four,
+	// so starts in 0..59 keep the vein center within the terrain profile.
+	const int indevOreStartRange = 60;
+	const int coalHeightRange = indevPopulation ? indevOreStartRange : 128;
+	const int ironHeightRange = indevPopulation ? indevOreStartRange : 64;
+	const int goldVeinCount = floatingIndev ? 6 : 2;
+	const int diamondVeinCount = floatingIndev ? 3 : 1;
+
 	for (int i = 0; i < 20; ++i)
 		placeOre(populationRandom, level, xo + populationRandom.nextInt(16),
 			zo + populationRandom.nextInt(16), populationRandom.nextInt(128),
@@ -384,13 +401,13 @@ void AlphaLevelSource::postProcess(ChunkSource* parent, int xt, int zt) {
 			Tile::gravel->id, 32);
 	for (int i = 0; i < 20; ++i)
 		placeOre(populationRandom, level, xo + populationRandom.nextInt(16),
-			zo + populationRandom.nextInt(16), populationRandom.nextInt(128),
+			zo + populationRandom.nextInt(16), populationRandom.nextInt(coalHeightRange),
 			Tile::coalOre->id, 16);
 	for (int i = 0; i < 20; ++i)
 		placeOre(populationRandom, level, xo + populationRandom.nextInt(16),
-			zo + populationRandom.nextInt(16), populationRandom.nextInt(64),
+			zo + populationRandom.nextInt(16), populationRandom.nextInt(ironHeightRange),
 			Tile::ironOre->id, 8);
-	for (int i = 0; i < 2; ++i)
+	for (int i = 0; i < goldVeinCount; ++i)
 		placeOre(populationRandom, level, xo + populationRandom.nextInt(16),
 			zo + populationRandom.nextInt(16), populationRandom.nextInt(32),
 			Tile::goldOre->id, 8);
@@ -398,7 +415,7 @@ void AlphaLevelSource::postProcess(ChunkSource* parent, int xt, int zt) {
 		placeOre(populationRandom, level, xo + populationRandom.nextInt(16),
 			zo + populationRandom.nextInt(16), populationRandom.nextInt(16),
 			Tile::redStoneOre->id, 7);
-	for (int i = 0; i < 1; ++i)
+	for (int i = 0; i < diamondVeinCount; ++i)
 		// PE 0.6.1's emeraldOre slot is the existing diamond equivalent.
 		placeOre(populationRandom, level, xo + populationRandom.nextInt(16),
 			zo + populationRandom.nextInt(16), populationRandom.nextInt(16),

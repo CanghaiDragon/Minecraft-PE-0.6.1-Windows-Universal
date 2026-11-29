@@ -1,5 +1,6 @@
 #include "time.h"
 #include <cstring>
+#include <ctime>
 
 #ifdef WIN32
     #include <windows.h>
@@ -75,9 +76,28 @@ void sleepMs(int ms) {
 #endif
 }
 
-#include <ctime>
 int getEpochTimeS() {
 	return (int)std::time (NULL);
+}
+
+std::string getLocalDateTimeString(int epochSeconds) {
+	if (epochSeconds <= 0)
+		return "";
+
+	const std::time_t timestamp = static_cast<std::time_t>(epochSeconds);
+	std::tm localTime;
+#if defined(WIN32) || defined(_WIN32)
+	if (localtime_s(&localTime, &timestamp) != 0)
+		return "";
+#else
+	if (localtime_r(&timestamp, &localTime) == NULL)
+		return "";
+#endif
+
+	char formatted[32];
+	if (std::strftime(formatted, sizeof(formatted), "%Y-%m-%d %H:%M:%S", &localTime) == 0)
+		return "";
+	return std::string(formatted);
 }
 
 

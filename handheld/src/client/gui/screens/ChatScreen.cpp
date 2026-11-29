@@ -7,8 +7,20 @@
 #include "../../../network/packet/ChatPacket.h"
 #include "../../../network/RakNetInstance.h"
 
+namespace {
+size_t utf8PrefixLength(const std::string& text, size_t maxBytes)
+{
+	size_t end = text.length() < maxBytes ? text.length() : maxBytes;
+	while (end > 0 && end < text.length() &&
+		(static_cast<unsigned char>(text[end]) & 0xc0) == 0x80)
+		--end;
+	return end;
+}
+}
+
 ChatScreen::ChatScreen()
-	: bCancel(NULL), bSend(NULL), messageBox(20, I18n::get("gui.chat.input"))
+	: bCancel(NULL), bSend(NULL), messageBox(20, I18n::get("gui.chat.input")),
+	imeCommittedText(), imeCompositionActive(false)
 {
 }
 
@@ -37,6 +49,7 @@ void ChatScreen::init() {
 
 void ChatScreen::removed()
 {
+	cancelImeComposition();
 	messageBox.loseFocus(minecraft);
 	if (minecraft && minecraft->platform())
 		minecraft->platform()->hideKeyboard();
@@ -69,6 +82,7 @@ void ChatScreen::render(int xm, int ym, float a)
 
 void ChatScreen::submitMessage()
 {
+	cancelImeComposition();
 	const std::string message = messageBox.text;
 	if (message.empty()) {
 		minecraft->setScreen(NULL);
@@ -111,7 +125,83 @@ void ChatScreen::keyPressed(int eventKey)
 		submitMessage();
 		return;
 	}
+	if (eventKey == Keyboard::KEY_BACKSPACE) {
+		if (!messageBox.text.empty()) {
+			size_t start = messageBox.text.length() - 1;
+			while (start > 0 &&
+				(static_cast<unsigned char>(messageBox.text[start]) & 0xc0) == 0x80)
+				--start;
+			messageBox.text.erase(start);
+		}
+		return;
+	}
 	Screen::keyPressed(eventKey);
+}
+
+bool ChatScreen::isMessageInputFocused() const
+{
+	return messageBox.focused;
+}
+
+const std::string& ChatScreen::messageText() const
+{
+	return messageBox.text;
+}
+
+void ChatScreen::setMessageText(const std::string& text)
+{
+	cancelImeComposition();
+	const size_t end = utf8PrefixLength(text, messageBox.maxLength);
+	messageBox.text.assign(text, 0, end);
+}
+
+void ChatScreen::appendImeText(const std::string& text)
+{
+	if (!messageBox.focused || messageBox.text.length() >= messageBox.maxLength)
+		return;
+	const size_t available = messageBox.maxLength - messageBox.text.length();
+	const size_t appendLength = utf8PrefixLength(text, available);
+	messageBox.text.append(text, 0, appendLength);
+}
+
+void ChatScreen::setImeCompositionText(const std::string& text)
+{
+	if (!messageBox.focused)
+		return;
+	if (!imeCompositionActive) {
+		imeCommittedText = messageBox.text;
+		imeCompositionActive = true;
+	}
+	const std::string preview = imeCommittedText + text;
+	const size_t end = utf8PrefixLength(preview, messageBox.maxLength);
+	messageBox.text.assign(preview, 0, end);
+}
+
+void ChatScreen::commitImeText(const std::string& text)
+{
+	if (!messageBox.focused)
+		return;
+	if (imeCompositionActive) {
+		messageBox.text = imeCommittedText;
+		imeCommittedText.clear();
+		imeCompositionActive = false;
+	}
+	appendImeText(text);
+}
+
+void ChatScreen::cancelImeComposition()
+{
+	if (!imeCompositionActive)
+		return;
+	messageBox.text = imeCommittedText;
+	imeCommittedText.clear();
+	imeCompositionActive = false;
+}
+
+void ChatScreen::getImeCompositionPosition(int& x, int& y) const
+{
+	x = static_cast<int>((messageBox.x + 2) * Gui::GuiScale);
+	y = static_cast<int>((messageBox.y + messageBox.height) * Gui::GuiScale);
 }
 
 bool ChatScreen::handleBackEvent(bool isDown)

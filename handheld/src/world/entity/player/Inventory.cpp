@@ -260,46 +260,6 @@ void Inventory::setupDefault() {
 		addItem(new ItemInstance(Item::bow));
 		addItem(new ItemInstance(Item::sign));
 
-		// Survival-obtainable PE 0.8 items, appended after the original catalogue.
-		// Only add selectable item forms; do not expose block metadata used for
-		// growth stages, rail geometry, or pumpkin placement direction.
-		addItem(new ItemInstance(Tile::pumpkinCompat));
-		addItem(new ItemInstance(Tile::litPumpkinCompat));
-		addItem(new ItemInstance(Item::cake));
-		addItem(new ItemInstance(Tile::ironBarsCompat));
-		addItem(new ItemInstance(Tile::railCompat));
-		addItem(new ItemInstance(Tile::goldenRailCompat));
-		addItem(new ItemInstance(Tile::stairsSpruceCompat));
-		addItem(new ItemInstance(Tile::stairsBirchCompat));
-		addItem(new ItemInstance(Tile::stairsJungleCompat));
-		addItem(new ItemInstance(Tile::cobbleWallCompat, 1, 0));
-		addItem(new ItemInstance(Tile::cobbleWallCompat, 1, 1));
-		addItem(new ItemInstance(Tile::treeTrunk, 1, 3));
-		addItem(new ItemInstance((Tile*)Tile::leaves, 1, 3));
-		for (int woodType = 0; woodType < 4; ++woodType)
-			addItem(new ItemInstance(Tile::woodSlabCompat, 1, woodType));
-		addItem(new ItemInstance(Tile::hayBlockCompat));
-		for (int color = 0; color < 16; ++color)
-			addItem(new ItemInstance(Tile::carpetCompat, 1, color));
-		addItem(new ItemInstance(Tile::coalBlockCompat));
-
-		addItem(new ItemInstance(Item::bucket_empty));
-		addItem(new ItemInstance(Item::bucket_water));
-		addItem(new ItemInstance(Item::bucket_lava));
-		addItem(new ItemInstance(Item::milk));
-		addItem(new ItemInstance(Item::saddle));
-		addItem(new ItemInstance(Item::minecart));
-		addItem(new ItemInstance(Item::minecart_chest));
-		addItem(new ItemInstance(Item::minecart_furnace));
-		addItem(new ItemInstance(Item::melon));
-		addItem(new ItemInstance(Item::pumpkinSeedsCompat));
-		addItem(new ItemInstance(Item::carrotCompat));
-		addItem(new ItemInstance(Item::potatoCompat));
-		addItem(new ItemInstance(Item::bakedPotatoCompat));
-		addItem(new ItemInstance(Item::pumpkinPieCompat));
-		addItem(new ItemInstance(Item::beetrootCompat));
-		addItem(new ItemInstance(Item::beetrootSeedsCompat));
-		addItem(new ItemInstance(Item::beetrootSoupCompat));
 	} else {
 		// Survival starts with an empty inventory, as in the original game.
 	}

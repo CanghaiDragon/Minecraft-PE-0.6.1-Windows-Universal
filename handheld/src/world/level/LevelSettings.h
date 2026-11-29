@@ -23,9 +23,6 @@ namespace WorldType {
 		return ((unsigned long long)seed & 3ULL) == 0ULL;
 	}
 
-	inline bool isIndevInfdev(long seed) {
-		return ((unsigned long long)seed & 3ULL) == 0ULL;
-	}
 }
 
 namespace IndevType {
